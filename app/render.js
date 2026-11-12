@@ -6,12 +6,12 @@ export default function render(viewFn) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edu Tech Solutions</title>
+    <title>Student Management Sytem</title>
     <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
     <header>
-        <h2>Edu Tech Solutions</h2>
+        <h2>Student Management System</h2>
 
         <nav>
             <a href="/">Home</a>
