@@ -1,4 +1,3 @@
-
 import { db } from "../db.js";
 
 // Get all fee records
@@ -6,7 +5,7 @@ export function getAllFees() {
     return db.prepare(`
         SELECT
             fees.*,
-            students.name AS studentName,
+            students.fullName AS studentName,
             programmes.programName
         FROM fees
         LEFT JOIN students
@@ -22,7 +21,7 @@ export function getFeeById(feeID) {
     return db.prepare(`
         SELECT
             fees.*,
-            students.name AS studentName,
+            students.fullName AS studentName,
             programmes.programName
         FROM fees
         LEFT JOIN students
@@ -35,10 +34,12 @@ export function getFeeById(feeID) {
 
 // Search fee records
 export function searchFees(search) {
+    const term = `%${search}%`;
+
     return db.prepare(`
         SELECT
             fees.*,
-            students.name AS studentName,
+            students.fullName AS studentName,
             programmes.programName
         FROM fees
         LEFT JOIN students
@@ -48,17 +49,11 @@ export function searchFees(search) {
         WHERE
             CAST(fees.feeID AS TEXT) LIKE ?
             OR CAST(fees.studentID AS TEXT) LIKE ?
-            OR students.name LIKE ?
+            OR students.fullName LIKE ?
             OR programmes.programName LIKE ?
             OR fees.paymentStatus LIKE ?
         ORDER BY fees.feeID DESC
-    `).all(
-        `%${search}%`,
-        `%${search}%`,
-        `%${search}%`,
-        `%${search}%`,
-        `%${search}%`
-    );
+    `).all(term, term, term, term, term);
 }
 
 // Add a fee record

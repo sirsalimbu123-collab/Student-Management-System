@@ -21,6 +21,7 @@ function escapeHTML(value) {
     })[character]);
 }
 
+// Load all fee records
 async function loadFees(search = "") {
     try {
         const response = await fetch(
@@ -76,15 +77,20 @@ async function loadFees(search = "") {
     }
 }
 
+// Clear the form
 function clearForm() {
     form.reset();
+
     feeIDInput.value = "";
     isActiveInput.checked = true;
     paymentDateInput.required = false;
+
     document.getElementById("saveFeeButton").textContent = "Save Fee";
+
     message.textContent = "";
 }
 
+// Payment date requirement
 function updatePaymentDateRequirement() {
     paymentDateInput.required =
         paymentStatusInput.value !== "Unpaid";
@@ -95,6 +101,7 @@ paymentStatusInput.addEventListener(
     updatePaymentDateRequirement
 );
 
+// Add or update fee
 form.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -131,7 +138,10 @@ form.addEventListener("submit", async event => {
         message.className = "fee-success";
 
         clearForm();
-        await loadFees(document.getElementById("feeSearch").value);
+
+        await loadFees(
+            document.getElementById("feeSearch").value
+        );
 
     } catch (error) {
         message.textContent = error.message;
@@ -139,10 +149,12 @@ form.addEventListener("submit", async event => {
     }
 });
 
+// Edit and delete fee records
 tableBody.addEventListener("click", async event => {
     const editButton = event.target.closest("[data-edit]");
     const deleteButton = event.target.closest("[data-delete]");
 
+    // Edit fee
     if (editButton) {
         try {
             const response = await fetch(
@@ -168,7 +180,10 @@ tableBody.addEventListener("click", async event => {
             document.getElementById("saveFeeButton").textContent =
                 "Update Fee";
 
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
 
         } catch (error) {
             message.textContent = error.message;
@@ -176,6 +191,7 @@ tableBody.addEventListener("click", async event => {
         }
     }
 
+    // Delete fee
     if (deleteButton) {
         const confirmed = confirm(
             "Are you sure you want to delete this fee record?"
@@ -198,7 +214,9 @@ tableBody.addEventListener("click", async event => {
             message.textContent = result.message;
             message.className = "fee-success";
 
-            await loadFees(document.getElementById("feeSearch").value);
+            await loadFees(
+                document.getElementById("feeSearch").value
+            );
 
         } catch (error) {
             message.textContent = error.message;
@@ -207,11 +225,13 @@ tableBody.addEventListener("click", async event => {
     }
 });
 
+// Cancel editing
 document.getElementById("cancelFeeButton").addEventListener(
     "click",
     clearForm
 );
 
+// Search fee records
 document.getElementById("searchFeeButton").addEventListener(
     "click",
     () => loadFees(document.getElementById("feeSearch").value)
@@ -222,5 +242,6 @@ document.getElementById("feeSearch").addEventListener(
     event => loadFees(event.target.value)
 );
 
+// Initial loading
 loadFees();
 updatePaymentDateRequirement();

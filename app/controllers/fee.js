@@ -1,4 +1,5 @@
 
+import { db } from "../db.js";
 import {
     getAllFees,
     getFeeById,
@@ -20,10 +21,11 @@ function validateFee(body) {
             : Number(body.programID);
 
     const courseFee = Number(body.courseFee);
-
     const paymentStatus = body.paymentStatus;
     const paymentDate = body.paymentDate || null;
-    const isActive = body.isActive === true ||
+
+    const isActive =
+        body.isActive === true ||
         body.isActive === 1 ||
         body.isActive === "1";
 
@@ -46,10 +48,7 @@ function validateFee(body) {
         return { error: "Select a valid payment status." };
     }
 
-    if (
-        paymentDate &&
-        !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)
-    ) {
+    if (paymentDate && !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
         return { error: "Enter a valid payment date." };
     }
 
@@ -59,7 +58,7 @@ function validateFee(body) {
 
     if (
         (paymentStatus === "Paid" ||
-         paymentStatus === "Partially Paid") &&
+            paymentStatus === "Partially Paid") &&
         !paymentDate
     ) {
         return { error: "Enter the payment date." };
@@ -118,6 +117,28 @@ export default async function feeController({ request }) {
                 return jsonResponse({ error: result.error }, 400);
             }
 
+            const studentExists = db.prepare(`
+                SELECT studentID FROM students WHERE studentID = ?
+            `).get(result.fee.studentID);
+
+            if (!studentExists) {
+                return jsonResponse({
+                    error: "This Student ID does not exist. Check Student Management."
+                }, 400);
+            }
+
+            if (result.fee.programID !== null) {
+                const programmeExists = db.prepare(`
+                    SELECT programID FROM programmes WHERE programID = ?
+                `).get(result.fee.programID);
+
+                if (!programmeExists) {
+                    return jsonResponse({
+                        error: "This Programme ID does not exist. Check Programme Management."
+                    }, 400);
+                }
+            }
+
             const added = addFee(result.fee);
 
             return jsonResponse({
@@ -137,6 +158,28 @@ export default async function feeController({ request }) {
 
             if (result.error) {
                 return jsonResponse({ error: result.error }, 400);
+            }
+
+            const studentExists = db.prepare(`
+                SELECT studentID FROM students WHERE studentID = ?
+            `).get(result.fee.studentID);
+
+            if (!studentExists) {
+                return jsonResponse({
+                    error: "This Student ID does not exist. Check Student Management."
+                }, 400);
+            }
+
+            if (result.fee.programID !== null) {
+                const programmeExists = db.prepare(`
+                    SELECT programID FROM programmes WHERE programID = ?
+                `).get(result.fee.programID);
+
+                if (!programmeExists) {
+                    return jsonResponse({
+                        error: "This Programme ID does not exist. Check Programme Management."
+                    }, 400);
+                }
             }
 
             const updated = updateFee(feeID, result.fee);
@@ -179,20 +222,16 @@ export default async function feeController({ request }) {
         );
 
     } catch (error) {
-        if (error instanceof SyntaxError) {
-            return jsonResponse({ error: "Invalid request data." }, 400);
-        }
+        console.error("Fee Management Error:", error);
 
-        if (error.code === "ERR_SQLITE_ERROR") {
+        if (error instanceof SyntaxError) {
             return jsonResponse({
-                error: "Database operation failed. Check the Student ID and Programme ID."
+                error: "Invalid request data."
             }, 400);
         }
 
-        console.error(error);
-
         return jsonResponse({
-            error: "An unexpected error occurred."
+            error: "An unexpected database error occurred. Check the terminal for details."
         }, 500);
     }
 }

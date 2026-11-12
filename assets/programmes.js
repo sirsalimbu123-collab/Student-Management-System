@@ -65,12 +65,12 @@ async function loadProgrammes(search = "") {
                 <td>
                     <button
                         type="button"
-                        data-edit="${programme.programID}"
+                        data-edit="${escapeHTML(programme.programID)}"
                     >Edit</button>
 
                     <button
                         type="button"
-                        data-delete="${programme.programID}"
+                        data-delete="${escapeHTML(programme.programID)}"
                     >Delete</button>
                 </td>
             `;
@@ -87,6 +87,7 @@ async function loadProgrammes(search = "") {
 // Clear form
 function clearProgrammeForm() {
     form.reset();
+
     programIDInput.value = "";
     isActiveInput.checked = true;
 
@@ -103,9 +104,9 @@ form.addEventListener("submit", async event => {
     const programID = programIDInput.value;
 
     const programme = {
-        programName: programNameInput.value,
-        description: descriptionInput.value,
-        duration: durationInput.value,
+        programName: programNameInput.value.trim(),
+        description: descriptionInput.value.trim(),
+        duration: durationInput.value.trim(),
         startDate: startDateInput.value,
         isActive: isActiveInput.checked,
         programLevel: programLevelInput.value
@@ -148,11 +149,12 @@ form.addEventListener("submit", async event => {
     }
 });
 
-// Edit and delete
+// Edit and delete programmes
 tableBody.addEventListener("click", async event => {
     const editButton = event.target.closest("[data-edit]");
     const deleteButton = event.target.closest("[data-delete]");
 
+    // Edit programme
     if (editButton) {
         try {
             const response = await fetch(
@@ -174,12 +176,18 @@ tableBody.addEventListener("click", async event => {
             startDateInput.value = programme.startDate || "";
             isActiveInput.checked =
                 Number(programme.isActive) === 1;
+
             programLevelInput.value = programme.programLevel;
 
             document.getElementById("saveProgrammeButton").textContent =
                 "Update Programme";
 
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            message.textContent = "";
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
 
         } catch (error) {
             message.textContent = error.message;
@@ -187,10 +195,13 @@ tableBody.addEventListener("click", async event => {
         }
     }
 
+    // Delete programme
     if (deleteButton) {
-        if (!confirm("Are you sure you want to delete this programme?")) {
-            return;
-        }
+        const confirmed = confirm(
+            "Are you sure you want to delete this programme?"
+        );
+
+        if (!confirmed) return;
 
         try {
             const response = await fetch(
@@ -220,7 +231,7 @@ tableBody.addEventListener("click", async event => {
     }
 });
 
-// Search
+// Search programmes
 document.getElementById("searchProgrammeButton").addEventListener(
     "click",
     () => loadProgrammes(
