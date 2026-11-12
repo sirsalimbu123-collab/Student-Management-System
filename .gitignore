@@ -1,0 +1,13 @@
+# Database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Dependencies and temporary files
+node_modules/
+.DS_Store
+.env
+.env.*
+
+# Keep an example environment file if needed
+!.env.example
