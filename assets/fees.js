@@ -1,327 +1,226 @@
 
-const feeForm = document.querySelector("#feeForm");
-const feeTableBody = document.querySelector("#feeTableBody");
-const feeSearch = document.querySelector("#feeSearch");
-const feeMessage = document.querySelector("#feeMessage");
-const feeCount = document.querySelector("#feeCount");
+const form = document.getElementById("feeForm");
+const tableBody = document.getElementById("feeTableBody");
+const message = document.getElementById("feeMessage");
 
-const feeFormTitle = document.querySelector("#feeFormTitle");
-const feeSubmitButton = document.querySelector("#feeSubmitButton");
-const feeCancelButton = document.querySelector("#feeCancelButton");
+const feeIDInput = document.getElementById("feeID");
+const studentIDInput = document.getElementById("studentID");
+const programIDInput = document.getElementById("programID");
+const courseFeeInput = document.getElementById("courseFee");
+const paymentStatusInput = document.getElementById("paymentStatus");
+const paymentDateInput = document.getElementById("paymentDate");
+const isActiveInput = document.getElementById("isActive");
 
-let editingFeeID = null;
-
-// Display messages
-function showMessage(message, type = "success") {
-    feeMessage.textContent = message;
-    feeMessage.className = type === "success"
-        ? "fee-success-message"
-        : "fee-error-message";
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
 }
 
-// Format monetary values
-function formatMoney(value) {
-    return Number(value).toFixed(2);
-}
-
-// Load fee records
 async function loadFees(search = "") {
     try {
-        const url = search
-            ? `/fees?search=${encodeURIComponent(search)}`
-            : "/fees";
-
-        const response = await fetch(url);
-
-        if (!response.ok) {
-            throw new Error("Unable to load fee records.");
-        }
+        const response = await fetch(
+            `/fees?search=${encodeURIComponent(search)}`
+        );
 
         const fees = await response.json();
 
-        displayFees(fees);
+        if (!response.ok) {
+            throw new Error(fees.error || "Could not load fee records.");
+        }
+
+        tableBody.innerHTML = "";
+
+        if (fees.length === 0) {
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="10">No fee records found.</td>
+                </tr>
+            `;
+            return;
+        }
+
+        fees.forEach(fee => {
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${escapeHTML(fee.feeID)}</td>
+                <td>${escapeHTML(fee.studentID)}</td>
+                <td>${escapeHTML(fee.studentName || "Unknown")}</td>
+                <td>${escapeHTML(fee.programID ?? "—")}</td>
+                <td>${escapeHTML(fee.programName || "Unknown")}</td>
+                <td>${escapeHTML(Number(fee.courseFee).toFixed(2))}</td>
+                <td>${escapeHTML(fee.paymentStatus)}</td>
+                <td>${escapeHTML(fee.paymentDate || "—")}</td>
+                <td>${Number(fee.isActive) === 1 ? "Active" : "Inactive"}</td>
+                <td>
+                    <button type="button" data-edit="${fee.feeID}">
+                        Edit
+                    </button>
+                    <button type="button" data-delete="${fee.feeID}">
+                        Delete
+                    </button>
+                </td>
+            `;
+
+            tableBody.appendChild(row);
+        });
 
     } catch (error) {
-        feeTableBody.innerHTML = "";
-
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-
-        cell.colSpan = 9;
-        cell.textContent = error.message;
-
-        row.appendChild(cell);
-        feeTableBody.appendChild(row);
-
-        feeCount.textContent = "Unable to load fee records.";
+        message.textContent = error.message;
+        message.className = "fee-error";
     }
 }
 
-// Display fee records
-function displayFees(fees) {
-    feeTableBody.innerHTML = "";
-
-    feeCount.textContent = `Total fee records: ${fees.length}`;
-
-    if (fees.length === 0) {
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-
-        cell.colSpan = 9;
-        cell.textContent = "No fee records found.";
-
-        row.appendChild(cell);
-        feeTableBody.appendChild(row);
-
-        return;
-    }
-
-    fees.forEach(fee => {
-        const row = document.createElement("tr");
-
-        const values = [
-            fee.feeID,
-            fee.studentID,
-            fee.name,
-            fee.programName,
-            formatMoney(fee.courseFee),
-            formatMoney(fee.amountPaid),
-            formatMoney(fee.balance),
-            fee.paymentStatus
-        ];
-
-        values.forEach((value, index) => {
-            const cell = document.createElement("td");
-            cell.textContent = value ?? "Not available";
-
-            if (index === 7) {
-                cell.className =
-                    fee.paymentStatus.toLowerCase().replaceAll(" ", "-");
-            }
-
-            row.appendChild(cell);
-        });
-
-        // Actions
-        const actionCell = document.createElement("td");
-
-        const editButton = document.createElement("button");
-        editButton.textContent = "Edit";
-        editButton.className = "fee-edit-button";
-        editButton.addEventListener("click", () => {
-            editFee(fee.feeID);
-        });
-
-        const paymentButton = document.createElement("button");
-        paymentButton.textContent = "Payment";
-        paymentButton.className = "fee-payment-button";
-        paymentButton.disabled = Number(fee.balance) <= 0;
-        paymentButton.addEventListener("click", () => {
-            addPayment(fee.feeID, fee.balance);
-        });
-
-        const deleteButton = document.createElement("button");
-        deleteButton.textContent = "Delete";
-        deleteButton.className = "fee-delete-button";
-        deleteButton.addEventListener("click", () => {
-            removeFee(fee.feeID);
-        });
-
-        actionCell.append(editButton, paymentButton, deleteButton);
-        row.appendChild(actionCell);
-
-        feeTableBody.appendChild(row);
-    });
+function clearForm() {
+    form.reset();
+    feeIDInput.value = "";
+    isActiveInput.checked = true;
+    paymentDateInput.required = false;
+    document.getElementById("saveFeeButton").textContent = "Save Fee";
+    message.textContent = "";
 }
 
-// Add or update a fee record
-feeForm.addEventListener("submit", async (event) => {
+function updatePaymentDateRequirement() {
+    paymentDateInput.required =
+        paymentStatusInput.value !== "Unpaid";
+}
+
+paymentStatusInput.addEventListener(
+    "change",
+    updatePaymentDateRequirement
+);
+
+form.addEventListener("submit", async event => {
     event.preventDefault();
 
+    const feeID = feeIDInput.value;
+
     const fee = {
-        studentID: document.querySelector("#studentID").value,
-        programID: document.querySelector("#programID").value,
-        courseFee: document.querySelector("#courseFee").value,
-        amountPaid: document.querySelector("#amountPaid").value
+        studentID: studentIDInput.value,
+        programID: programIDInput.value,
+        courseFee: courseFeeInput.value,
+        paymentStatus: paymentStatusInput.value,
+        paymentDate: paymentDateInput.value,
+        isActive: isActiveInput.checked
     };
 
-    const isEditing = editingFeeID !== null;
-
-    const url = isEditing
-        ? `/fees/${editingFeeID}`
-        : "/fees";
-
-    const method = isEditing ? "PUT" : "POST";
-
-    // Student and programme IDs are needed when creating a record.
-    // Existing IDs are not changed during an update.
-    if (isEditing) {
-        delete fee.studentID;
-        delete fee.programID;
-    }
-
     try {
-        const response = await fetch(url, {
-            method,
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(fee)
-        });
+        const response = await fetch(
+            feeID ? `/fees/${feeID}` : "/fees",
+            {
+                method: feeID ? "PUT" : "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(fee)
+            }
+        );
 
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(result.error || "Unable to save fee record.");
+            throw new Error(result.error || "Could not save fee record.");
         }
 
-        showMessage(result.message);
+        message.textContent = result.message;
+        message.className = "fee-success";
 
-        resetFeeForm();
-        await loadFees(feeSearch.value.trim());
+        clearForm();
+        await loadFees(document.getElementById("feeSearch").value);
 
     } catch (error) {
-        showMessage(error.message, "error");
+        message.textContent = error.message;
+        message.className = "fee-error";
     }
 });
 
-// Edit an existing fee record
-async function editFee(feeID) {
-    try {
-        const response = await fetch(`/fees/${feeID}`);
+tableBody.addEventListener("click", async event => {
+    const editButton = event.target.closest("[data-edit]");
+    const deleteButton = event.target.closest("[data-delete]");
 
-        if (!response.ok) {
-            throw new Error("Unable to find fee record.");
+    if (editButton) {
+        try {
+            const response = await fetch(
+                `/fees/${editButton.dataset.edit}`
+            );
+
+            const fee = await response.json();
+
+            if (!response.ok) {
+                throw new Error(fee.error || "Could not load fee.");
+            }
+
+            feeIDInput.value = fee.feeID;
+            studentIDInput.value = fee.studentID;
+            programIDInput.value = fee.programID ?? "";
+            courseFeeInput.value = fee.courseFee;
+            paymentStatusInput.value = fee.paymentStatus;
+            paymentDateInput.value = fee.paymentDate || "";
+            isActiveInput.checked = Number(fee.isActive) === 1;
+
+            updatePaymentDateRequirement();
+
+            document.getElementById("saveFeeButton").textContent =
+                "Update Fee";
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.className = "fee-error";
         }
-
-        const fee = await response.json();
-
-        document.querySelector("#studentID").value = fee.studentID;
-        document.querySelector("#programID").value = fee.programID;
-        document.querySelector("#courseFee").value = fee.courseFee;
-        document.querySelector("#amountPaid").value = fee.amountPaid;
-
-        // Student and programme IDs are not editable during update.
-        document.querySelector("#studentID").disabled = true;
-        document.querySelector("#programID").disabled = true;
-
-        editingFeeID = feeID;
-
-        feeFormTitle.textContent = "Update Fee Record";
-        feeSubmitButton.textContent = "Save Changes";
-        feeCancelButton.hidden = false;
-
-        showMessage("");
-
-        document.querySelector(".fees-page").scrollIntoView({
-            behavior: "smooth"
-        });
-
-    } catch (error) {
-        showMessage(error.message, "error");
-    }
-}
-
-// Record an additional payment
-async function addPayment(feeID, balance) {
-    const input = prompt(
-        `Outstanding balance: ${formatMoney(balance)}\nEnter payment amount:`
-    );
-
-    if (input === null) {
-        return;
     }
 
-    const paymentAmount = Number(input);
+    if (deleteButton) {
+        const confirmed = confirm(
+            "Are you sure you want to delete this fee record?"
+        );
 
-    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
-        showMessage("Enter a valid payment amount.", "error");
-        return;
-    }
+        if (!confirmed) return;
 
-    if (paymentAmount > Number(balance)) {
-        showMessage("Payment cannot exceed the outstanding balance.", "error");
-        return;
-    }
+        try {
+            const response = await fetch(
+                `/fees/${deleteButton.dataset.delete}`,
+                { method: "DELETE" }
+            );
 
-    try {
-        const response = await fetch(`/fees/${feeID}/payment`, {
-            method: "PATCH",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ paymentAmount })
-        });
+            const result = await response.json();
 
-        const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || "Could not delete fee.");
+            }
 
-        if (!response.ok) {
-            throw new Error(result.error || "Payment failed.");
+            message.textContent = result.message;
+            message.className = "fee-success";
+
+            await loadFees(document.getElementById("feeSearch").value);
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.className = "fee-error";
         }
-
-        showMessage(result.message);
-        await loadFees(feeSearch.value.trim());
-
-    } catch (error) {
-        showMessage(error.message, "error");
     }
-}
-
-// Delete a fee record
-async function removeFee(feeID) {
-    const confirmed = confirm(
-        `Are you sure you want to delete fee record ${feeID}?`
-    );
-
-    if (!confirmed) {
-        return;
-    }
-
-    try {
-        const response = await fetch(`/fees/${feeID}`, {
-            method: "DELETE"
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Unable to delete fee record.");
-        }
-
-        showMessage(result.message);
-        await loadFees(feeSearch.value.trim());
-
-    } catch (error) {
-        showMessage(error.message, "error");
-    }
-}
-
-// Reset the fee form
-function resetFeeForm() {
-    feeForm.reset();
-
-    editingFeeID = null;
-
-    document.querySelector("#studentID").disabled = false;
-    document.querySelector("#programID").disabled = false;
-
-    feeFormTitle.textContent = "Add New Fee Record";
-    feeSubmitButton.textContent = "Add Fee Record";
-    feeCancelButton.hidden = true;
-
-    document.querySelector("#amountPaid").value = "0";
-}
-
-// Cancel editing
-feeCancelButton.addEventListener("click", () => {
-    resetFeeForm();
-    showMessage("");
 });
 
-// Search fee records
-feeSearch.addEventListener("input", () => {
-    loadFees(feeSearch.value.trim());
-});
+document.getElementById("cancelFeeButton").addEventListener(
+    "click",
+    clearForm
+);
 
-// Load fee records when the page opens
+document.getElementById("searchFeeButton").addEventListener(
+    "click",
+    () => loadFees(document.getElementById("feeSearch").value)
+);
+
+document.getElementById("feeSearch").addEventListener(
+    "input",
+    event => loadFees(event.target.value)
+);
+
 loadFees();
+updatePaymentDateRequirement();

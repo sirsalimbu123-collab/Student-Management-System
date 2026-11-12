@@ -5,50 +5,61 @@ import { db } from "../db.js";
 db.exec(`
 
     -- Programme Management (Soniya)
-    CREATE TABLE IF NOT EXISTS programmes (
-        programID INTEGER PRIMARY KEY AUTOINCREMENT,
-        programName TEXT NOT NULL UNIQUE,
-        description TEXT
-    );
+   
+CREATE TABLE IF NOT EXISTS programmes (
+    programID INTEGER PRIMARY KEY AUTOINCREMENT,
+    programName TEXT NOT NULL UNIQUE,
+    description TEXT,
+    duration TEXT NOT NULL,
+    startDate TEXT,
+    isActive INTEGER NOT NULL DEFAULT 1,
+    programLevel TEXT NOT NULL,
+
+    CHECK (isActive IN (0, 1))
+);
 
     -- Student Management (Sirsa)
     CREATE TABLE IF NOT EXISTS students (
-        studentID INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        phone TEXT NOT NULL,
-        email TEXT NOT NULL UNIQUE,
-        programID INTEGER,
-        country TEXT NOT NULL,
+    studentID INTEGER PRIMARY KEY AUTOINCREMENT,
+    fullName TEXT NOT NULL,
+    dateOfBirth TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    phoneNumber TEXT NOT NULL,
+    programID INTEGER,
+    isActive INTEGER NOT NULL DEFAULT 1,
 
-        FOREIGN KEY (programID)
+    FOREIGN KEY (programID)
         REFERENCES programmes(programID)
-        ON DELETE SET NULL
-    );
+        ON DELETE RESTRICT,
+
+    CHECK (isActive IN (0, 1))
+);
 
     -- Fee Management (Sabina)
-    CREATE TABLE IF NOT EXISTS fees (
-        feeID INTEGER PRIMARY KEY AUTOINCREMENT,
-        studentID INTEGER NOT NULL,
-        programID INTEGER,
-        courseFee REAL NOT NULL DEFAULT 0,
-        amountPaid REAL NOT NULL DEFAULT 0,
-        balance REAL NOT NULL DEFAULT 0,
-        paymentStatus TEXT NOT NULL DEFAULT 'Unpaid',
+  
+CREATE TABLE IF NOT EXISTS fees (
+    feeID INTEGER PRIMARY KEY AUTOINCREMENT,
+    studentID INTEGER NOT NULL,
+    programID INTEGER,
+    courseFee REAL NOT NULL DEFAULT 0,
+    paymentStatus TEXT NOT NULL DEFAULT 'Unpaid',
+    paymentDate TEXT,
+    isActive INTEGER NOT NULL DEFAULT 1,
 
-        FOREIGN KEY (studentID)
+    FOREIGN KEY (studentID)
         REFERENCES students(studentID)
         ON DELETE CASCADE,
 
-        FOREIGN KEY (programID)
+    FOREIGN KEY (programID)
         REFERENCES programmes(programID)
         ON DELETE SET NULL,
 
-        CHECK (courseFee >= 0),
-        CHECK (amountPaid >= 0),
-        CHECK (balance >= 0),
-        CHECK (amountPaid <= courseFee),
-        CHECK (paymentStatus IN ('Unpaid', 'Partially Paid', 'Paid'))
-    );
+    CHECK (courseFee >= 0),
+    CHECK (paymentStatus IN (
+        'Unpaid', 'Partially Paid', 'Paid'
+    )),
+    CHECK (isActive IN (0, 1))
+);
 
     -- User Accounts (Login and Registration)
     CREATE TABLE IF NOT EXISTS users (

@@ -5,250 +5,194 @@ import {
     searchFees,
     addFee,
     updateFee,
-    recordFeePayment,
     deleteFee
 } from "../models/fee.js";
 
 function jsonResponse(data, status = 200) {
-    return new Response(JSON.stringify(data), {
-        status,
-        headers: {
-            "content-type": "application/json"
+    return Response.json(data, { status });
+}
+
+function validateFee(body) {
+    const studentID = Number(body.studentID);
+    const programID =
+        body.programID === "" || body.programID == null
+            ? null
+            : Number(body.programID);
+
+    const courseFee = Number(body.courseFee);
+
+    const paymentStatus = body.paymentStatus;
+    const paymentDate = body.paymentDate || null;
+    const isActive = body.isActive === true ||
+        body.isActive === 1 ||
+        body.isActive === "1";
+
+    if (!Number.isInteger(studentID) || studentID <= 0) {
+        return { error: "Enter a valid Student ID." };
+    }
+
+    if (
+        programID !== null &&
+        (!Number.isInteger(programID) || programID <= 0)
+    ) {
+        return { error: "Enter a valid Programme ID." };
+    }
+
+    if (!Number.isFinite(courseFee) || courseFee < 0) {
+        return { error: "Enter a valid course fee." };
+    }
+
+    if (!["Unpaid", "Partially Paid", "Paid"].includes(paymentStatus)) {
+        return { error: "Select a valid payment status." };
+    }
+
+    if (
+        paymentDate &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)
+    ) {
+        return { error: "Enter a valid payment date." };
+    }
+
+    if (paymentStatus === "Unpaid" && paymentDate) {
+        return { error: "An unpaid fee should not have a payment date." };
+    }
+
+    if (
+        (paymentStatus === "Paid" ||
+         paymentStatus === "Partially Paid") &&
+        !paymentDate
+    ) {
+        return { error: "Enter the payment date." };
+    }
+
+    return {
+        fee: {
+            studentID,
+            programID,
+            courseFee,
+            paymentStatus,
+            paymentDate,
+            isActive: isActive ? 1 : 0
         }
-    });
-}
-
-function validID(value) {
-    return Number.isInteger(Number(value)) && Number(value) > 0;
-}
-
-function validMoney(value) {
-    return value !== "" &&
-        value !== null &&
-        value !== undefined &&
-        Number.isFinite(Number(value)) &&
-        Number(value) >= 0;
-}
-
-async function readJSON(request) {
-    try {
-        return await request.json();
-    } catch {
-        return null;
-    }
-}
-
-function handleDatabaseError(error) {
-    console.error(error);
-
-    if (error.message.includes("FOREIGN KEY")) {
-        return jsonResponse({
-            error: "The selected student or programme does not exist."
-        }, 400);
-    }
-
-    return jsonResponse({
-        error: "A database error occurred."
-    }, 500);
+    };
 }
 
 export default async function feeController({ request }) {
     const url = new URL(request.url);
-    const method = request.method;
+    const path = url.pathname;
 
-    // GET /fees
-    // GET /fees?search=Sirsa
-    if (method === "GET" && url.pathname === "/fees") {
-        const search = url.searchParams.get("search");
+    try {
+        // Get all fees or search fees
+        if (request.method === "GET" && path === "/fees") {
+            const search = url.searchParams.get("search");
 
-        try {
             return jsonResponse(
                 search ? searchFees(search) : getAllFees()
             );
-        } catch (error) {
-            return handleDatabaseError(error);
         }
-    }
 
-    // GET /fees/1
-    if (
-        method === "GET" &&
-        /^\/fees\/\d+$/.test(url.pathname)
-    ) {
-        const feeID = Number(url.pathname.split("/")[2]);
-
-        try {
+        // Get one fee
+        if (
+            request.method === "GET" &&
+            /^\/fees\/\d+$/.test(path)
+        ) {
+            const feeID = Number(path.split("/")[2]);
             const fee = getFeeById(feeID);
 
             if (!fee) {
-                return jsonResponse({ error: "Fee record not found." }, 404);
+                return jsonResponse(
+                    { error: "Fee record not found." },
+                    404
+                );
             }
 
             return jsonResponse(fee);
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // POST /fees - Create a fee record
-    if (method === "POST" && url.pathname === "/fees") {
-        const fee = await readJSON(request);
-
-        if (!fee) {
-            return jsonResponse({ error: "Invalid JSON data." }, 400);
         }
 
-        const { studentID, programID, courseFee, amountPaid } = fee;
+        // Add a fee
+        if (request.method === "POST" && path === "/fees") {
+            const body = await request.json();
+            const result = validateFee(body);
 
-        if (!validID(studentID) || !validID(programID)) {
-            return jsonResponse({
-                error: "Valid student ID and programme ID are required."
-            }, 400);
-        }
+            if (result.error) {
+                return jsonResponse({ error: result.error }, 400);
+            }
 
-        if (!validMoney(courseFee) || !validMoney(amountPaid)) {
-            return jsonResponse({
-                error: "Enter valid course fee and amount paid."
-            }, 400);
-        }
-
-        if (Number(courseFee) <= 0) {
-            return jsonResponse({
-                error: "Course fee must be greater than zero."
-            }, 400);
-        }
-
-        if (Number(amountPaid) > Number(courseFee)) {
-            return jsonResponse({
-                error: "Amount paid cannot exceed the course fee."
-            }, 400);
-        }
-
-        try {
-            const result = addFee({
-                studentID: Number(studentID),
-                programID: Number(programID),
-                courseFee: Number(courseFee),
-                amountPaid: Number(amountPaid)
-            });
+            const added = addFee(result.fee);
 
             return jsonResponse({
                 message: "Fee record added successfully.",
-                feeID: Number(result.lastInsertRowid)
+                feeID: Number(added.lastInsertRowid)
             }, 201);
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // PUT /fees/1 - Update a fee record
-    if (
-        method === "PUT" &&
-        /^\/fees\/\d+$/.test(url.pathname)
-    ) {
-        const feeID = Number(url.pathname.split("/")[2]);
-        const existingFee = getFeeById(feeID);
-
-        if (!existingFee) {
-            return jsonResponse({ error: "Fee record not found." }, 404);
         }
 
-        const fee = await readJSON(request);
-
-        if (!fee) {
-            return jsonResponse({ error: "Invalid JSON data." }, 400);
-        }
-
-        const { courseFee, amountPaid } = fee;
-
-        if (!validMoney(courseFee) || !validMoney(amountPaid)) {
-            return jsonResponse({
-                error: "Enter valid course fee and amount paid."
-            }, 400);
-        }
-
+        // Update a fee
         if (
-            Number(courseFee) <= 0 ||
-            Number(amountPaid) > Number(courseFee)
+            request.method === "PUT" &&
+            /^\/fees\/\d+$/.test(path)
         ) {
-            return jsonResponse({
-                error: "Course fee must be greater than zero and amount paid cannot exceed it."
-            }, 400);
-        }
+            const feeID = Number(path.split("/")[2]);
+            const body = await request.json();
+            const result = validateFee(body);
 
-        try {
-            updateFee(feeID, {
-                courseFee: Number(courseFee),
-                amountPaid: Number(amountPaid)
-            });
+            if (result.error) {
+                return jsonResponse({ error: result.error }, 400);
+            }
+
+            const updated = updateFee(feeID, result.fee);
+
+            if (updated.changes === 0) {
+                return jsonResponse(
+                    { error: "Fee record not found." },
+                    404
+                );
+            }
 
             return jsonResponse({
                 message: "Fee record updated successfully."
             });
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // PATCH /fees/1/payment - Record an additional payment
-    if (
-        method === "PATCH" &&
-        /^\/fees\/\d+\/payment$/.test(url.pathname)
-    ) {
-        const feeID = Number(url.pathname.split("/")[2]);
-        const fee = getFeeById(feeID);
-
-        if (!fee) {
-            return jsonResponse({ error: "Fee record not found." }, 404);
         }
 
-        const body = await readJSON(request);
+        // Delete a fee
+        if (
+            request.method === "DELETE" &&
+            /^\/fees\/\d+$/.test(path)
+        ) {
+            const feeID = Number(path.split("/")[2]);
+            const deleted = deleteFee(feeID);
 
-        if (!body || !validMoney(body.paymentAmount) ||
-            Number(body.paymentAmount) <= 0) {
-            return jsonResponse({
-                error: "Enter a valid payment amount greater than zero."
-            }, 400);
-        }
-
-        if (Number(body.paymentAmount) > fee.balance) {
-            return jsonResponse({
-                error: "Payment cannot exceed the outstanding balance."
-            }, 400);
-        }
-
-        try {
-            recordFeePayment(feeID, Number(body.paymentAmount));
-
-            return jsonResponse({
-                message: "Payment recorded successfully."
-            });
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // DELETE /fees/1
-    if (
-        method === "DELETE" &&
-        /^\/fees\/\d+$/.test(url.pathname)
-    ) {
-        const feeID = Number(url.pathname.split("/")[2]);
-
-        if (!getFeeById(feeID)) {
-            return jsonResponse({ error: "Fee record not found." }, 404);
-        }
-
-        try {
-            deleteFee(feeID);
+            if (deleted.changes === 0) {
+                return jsonResponse(
+                    { error: "Fee record not found." },
+                    404
+                );
+            }
 
             return jsonResponse({
                 message: "Fee record deleted successfully."
             });
-        } catch (error) {
-            return handleDatabaseError(error);
         }
-    }
 
-    return jsonResponse({ error: "Fee route not found." }, 404);
+        return jsonResponse(
+            { error: "Fee route not found." },
+            404
+        );
+
+    } catch (error) {
+        if (error instanceof SyntaxError) {
+            return jsonResponse({ error: "Invalid request data." }, 400);
+        }
+
+        if (error.code === "ERR_SQLITE_ERROR") {
+            return jsonResponse({
+                error: "Database operation failed. Check the Student ID and Programme ID."
+            }, 400);
+        }
+
+        console.error(error);
+
+        return jsonResponse({
+            error: "An unexpected error occurred."
+        }, 500);
+    }
 }

@@ -1,271 +1,159 @@
-
 import {
-    addStudent,
     getAllStudents,
     getStudentById,
     searchStudents,
+    addStudent,
     updateStudent,
     deleteStudent
 } from "../models/student.js";
 
-// Send JSON responses
-function jsonResponse(data, status = 200) {
+function json(data, status = 200) {
     return new Response(JSON.stringify(data), {
         status,
-        headers: {
-            "content-type": "application/json"
-        }
+        headers: { "Content-Type": "application/json" }
     });
 }
 
-// Handle student requests
-export default async function studentController({ request }) {
+function validateStudent(data) {
+    const fullName = String(data.fullName ?? "").trim();
+    const dateOfBirth = String(data.dateOfBirth ?? "").trim();
+    const email = String(data.email ?? "").trim();
+    const phoneNumber = String(data.phoneNumber ?? "").trim();
+    const programID = Number(data.programID);
+    const isActive = data.isActive === true ||
+        data.isActive === 1 ||
+        data.isActive === "1" ||
+        data.isActive === "true";
+
+    if (!fullName || !dateOfBirth || !email || !phoneNumber) {
+        return { error: "All student fields are required." };
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+        return { error: "Date of birth must use YYYY-MM-DD format." };
+    }
+
+    const parsedDate = new Date(`${dateOfBirth}T00:00:00`);
+    if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== dateOfBirth
+    ) {
+        return { error: "Please enter a valid date of birth." };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return { error: "Please enter a valid email address." };
+    }
+
+    if (!Number.isInteger(programID) || programID <= 0) {
+        return { error: "Please enter a valid Programme ID." };
+    }
+
+    return {
+        student: {
+            fullName,
+            dateOfBirth,
+            email,
+            phoneNumber,
+            programID,
+            isActive: isActive ? 1 : 0
+        }
+    };
+}
+
+export default async function studentController(request) {
     const url = new URL(request.url);
+    const path = url.pathname;
     const method = request.method;
 
-    // GET /students
-    // GET /students?search=Alex
-    if (method === "GET" && url.pathname === "/students") {
-        const search = url.searchParams.get("search");
+    try {
+        // GET /students
+        if (method === "GET" && path === "/students") {
+            const search = url.searchParams.get("search");
 
-        if (search) {
-            return jsonResponse(searchStudents(search));
-        }
-
-        return jsonResponse(getAllStudents());
-    }
-
-    // GET /students/1
-    if (method === "GET" && /^\/students\/\d+$/.test(url.pathname)) {
-        const studentID = Number(url.pathname.split("/")[2]);
-        const student = getStudentById(studentID);
-
-        if (!student) {
-            return jsonResponse(
-                { error: "Student not found." },
-                404
+            return json(
+                search ? searchStudents(search) : getAllStudents()
             );
         }
 
-        return jsonResponse(student);
-    }
+        // GET /students/:id
+        if (method === "GET" && /^\/students\/\d+$/.test(path)) {
+            const id = Number(path.split("/")[2]);
+            const student = getStudentById(id);
 
-    // POST /students
-    if (method === "POST" && url.pathname === "/students") {
-        let student;
+            if (!student) {
+                return json({ error: "Student not found." }, 404);
+            }
 
-        try {
-            student = await request.json();
-        } catch {
-            return jsonResponse(
-                { error: "Invalid JSON data." },
-                400
-            );
+            return json(student);
         }
 
-        const { name, phone, email, programID, country } = student;
+        // POST /students
+        if (method === "POST" && path === "/students") {
+            const data = await request.json();
+            const validation = validateStudent(data);
+
+            if (validation.error) {
+                return json({ error: validation.error }, 400);
+            }
+
+            const studentID = addStudent(validation.student);
+
+            return json({
+                message: "Student added successfully.",
+                studentID
+            }, 201);
+        }
+
+        // PUT /students/:id
+        if (method === "PUT" && /^\/students\/\d+$/.test(path)) {
+            const id = Number(path.split("/")[2]);
+
+            if (!getStudentById(id)) {
+                return json({ error: "Student not found." }, 404);
+            }
+
+            const data = await request.json();
+            const validation = validateStudent(data);
+
+            if (validation.error) {
+                return json({ error: validation.error }, 400);
+            }
+
+            updateStudent(id, validation.student);
+
+            return json({ message: "Student updated successfully." });
+        }
+
+        // DELETE /students/:id
+        if (method === "DELETE" && /^\/students\/\d+$/.test(path)) {
+            const id = Number(path.split("/")[2]);
+
+            if (!getStudentById(id)) {
+                return json({ error: "Student not found." }, 404);
+            }
+
+            deleteStudent(id);
+
+            return json({ message: "Student deleted successfully." });
+        }
+
+        return json({ error: "Student route not found." }, 404);
+    } catch (error) {
+        if (
+            String(error.message).includes("UNIQUE constraint failed")
+        ) {
+            return json({ error: "This email address is already registered." }, 409);
+        }
 
         if (
-            typeof name !== "string" ||
-            !name.trim() ||
-            typeof phone !== "string" ||
-            !phone.trim() ||
-            typeof email !== "string" ||
-            !email.trim() ||
-            typeof country !== "string" ||
-            !country.trim()
+            String(error.message).includes("FOREIGN KEY constraint failed")
         ) {
-            return jsonResponse(
-                { error: "Name, phone, email and country are required." },
-                400
-            );
+            return json({ error: "The Programme ID does not exist or is in use." }, 400);
         }
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-            return jsonResponse(
-                { error: "Please enter a valid email address." },
-                400
-            );
-        }
+        console.error("Student controller error:", error);
 
-        let validProgramID = null;
-
-        if (programID !== undefined && programID !== null && programID !== "") {
-            validProgramID = Number(programID);
-
-            if (!Number.isInteger(validProgramID) || validProgramID <= 0) {
-                return jsonResponse(
-                    { error: "Invalid programme ID." },
-                    400
-                );
-            }
-        }
-
-        try {
-            const result = addStudent({
-                name: name.trim(),
-                phone: phone.trim(),
-                email: email.trim(),
-                programID: validProgramID,
-                country: country.trim()
-            });
-
-            return jsonResponse(
-                {
-                    message: "Student added successfully.",
-                    studentID: Number(result.lastInsertRowid)
-                },
-                201
-            );
-        } catch (error) {
-            if (error.message.includes("UNIQUE")) {
-                return jsonResponse(
-                    { error: "This email address is already registered." },
-                    409
-                );
-            }
-
-            if (error.message.includes("FOREIGN KEY")) {
-                return jsonResponse(
-                    { error: "The selected programme does not exist." },
-                    400
-                );
-            }
-
-            console.error(error);
-            return jsonResponse(
-                { error: "Unable to add student." },
-                500
-            );
-        }
+        return json({ error: "An error occurred while processing the student request." }, 500);
     }
-
-    // PUT /students/1
-    if (method === "PUT" && /^\/students\/\d+$/.test(url.pathname)) {
-        const studentID = Number(url.pathname.split("/")[2]);
-
-        if (!getStudentById(studentID)) {
-            return jsonResponse(
-                { error: "Student not found." },
-                404
-            );
-        }
-
-        let student;
-
-        try {
-            student = await request.json();
-        } catch {
-            return jsonResponse(
-                { error: "Invalid JSON data." },
-                400
-            );
-        }
-
-        const { name, phone, email, programID, country } = student;
-
-        if (
-            typeof name !== "string" || !name.trim() ||
-            typeof phone !== "string" || !phone.trim() ||
-            typeof email !== "string" || !email.trim() ||
-            typeof country !== "string" || !country.trim()
-        ) {
-            return jsonResponse(
-                { error: "All student fields are required." },
-                400
-            );
-        }
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-            return jsonResponse(
-                { error: "Please enter a valid email address." },
-                400
-            );
-        }
-
-        let validProgramID = null;
-
-        if (programID !== undefined && programID !== null && programID !== "") {
-            validProgramID = Number(programID);
-
-            if (!Number.isInteger(validProgramID) || validProgramID <= 0) {
-                return jsonResponse(
-                    { error: "Invalid programme ID." },
-                    400
-                );
-            }
-        }
-
-        try {
-            updateStudent(studentID, {
-                name: name.trim(),
-                phone: phone.trim(),
-                email: email.trim(),
-                programID: validProgramID,
-                country: country.trim()
-            });
-
-            return jsonResponse({
-                message: "Student updated successfully."
-            });
-        } catch (error) {
-            if (error.message.includes("UNIQUE")) {
-                return jsonResponse(
-                    { error: "This email address is already registered." },
-                    409
-                );
-            }
-
-            if (error.message.includes("FOREIGN KEY")) {
-                return jsonResponse(
-                    { error: "The selected programme does not exist." },
-                    400
-                );
-            }
-
-            console.error(error);
-            return jsonResponse(
-                { error: "Unable to update student." },
-                500
-            );
-        }
-    }
-
-    // DELETE /students/1
-    if (method === "DELETE" && /^\/students\/\d+$/.test(url.pathname)) {
-        const studentID = Number(url.pathname.split("/")[2]);
-
-        if (!getStudentById(studentID)) {
-            return jsonResponse(
-                { error: "Student not found." },
-                404
-            );
-        }
-
-        try {
-            deleteStudent(studentID);
-
-            return jsonResponse({
-                message: "Student deleted successfully."
-            });
-        } catch (error) {
-            if (error.message.includes("FOREIGN KEY")) {
-                return jsonResponse(
-                    { error: "This student has fee records and cannot be deleted." },
-                    409
-                );
-            }
-
-            console.error(error);
-            return jsonResponse(
-                { error: "Unable to delete student." },
-                500
-            );
-        }
-    }
-
-    return jsonResponse(
-        { error: "Student route not found." },
-        404
-    );
 }

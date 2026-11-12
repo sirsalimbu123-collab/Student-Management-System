@@ -1,109 +1,122 @@
-
 import { db } from "../db.js";
-
-// Add a new student
-export function addStudent(student) {
-    const query = db.prepare(`
-        INSERT INTO students
-        (name, phone, email, programID, country)
-        VALUES (?, ?, ?, ?, ?)
-    `);
-
-    return query.run(
-        student.name,
-        student.phone,
-        student.email,
-        student.programID || null,
-        student.country
-    );
-}
 
 // Get all students
 export function getAllStudents() {
-    const query = db.prepare(`
+    return db.prepare(`
         SELECT
-            students.studentID,
-            students.name,
-            students.phone,
-            students.email,
-            students.programID,
-            programmes.programName,
-            students.country
-        FROM students
-        LEFT JOIN programmes
-        ON students.programID = programmes.programID
-        ORDER BY students.studentID DESC
-    `);
-
-    return query.all();
+            s.studentID,
+            s.fullName,
+            s.dateOfBirth,
+            s.email,
+            s.phoneNumber,
+            s.programID,
+            p.programName,
+            s.isActive
+        FROM students s
+        LEFT JOIN programmes p
+            ON s.programID = p.programID
+        ORDER BY s.studentID
+    `).all();
 }
 
-// Get one student using ID
-export function getStudentById(studentID) {
-    const query = db.prepare(`
-        SELECT *
-        FROM students
-        WHERE studentID = ?
-    `);
-
-    return query.get(studentID);
+// Get one student
+export function getStudentById(id) {
+    return db.prepare(`
+        SELECT
+            s.studentID,
+            s.fullName,
+            s.dateOfBirth,
+            s.email,
+            s.phoneNumber,
+            s.programID,
+            p.programName,
+            s.isActive
+        FROM students s
+        LEFT JOIN programmes p
+            ON s.programID = p.programID
+        WHERE s.studentID = ?
+    `).get(id);
 }
 
-// Search students by ID, name or email
-export function searchStudents(searchTerm) {
-    const query = db.prepare(`
+// Search students
+export function searchStudents(search) {
+    const term = `%${search}%`;
+
+    return db.prepare(`
         SELECT
-            students.studentID,
-            students.name,
-            students.phone,
-            students.email,
-            students.programID,
-            programmes.programName,
-            students.country
-        FROM students
-        LEFT JOIN programmes
-        ON students.programID = programmes.programID
+            s.studentID,
+            s.fullName,
+            s.dateOfBirth,
+            s.email,
+            s.phoneNumber,
+            s.programID,
+            p.programName,
+            s.isActive
+        FROM students s
+        LEFT JOIN programmes p
+            ON s.programID = p.programID
         WHERE
-            CAST(students.studentID AS TEXT) LIKE ?
-            OR students.name LIKE ?
-            OR students.email LIKE ?
-        ORDER BY students.studentID DESC
-    `);
-
-    const search = `%${searchTerm}%`;
-
-    return query.all(search, search, search);
+            CAST(s.studentID AS TEXT) LIKE ?
+            OR s.fullName LIKE ?
+            OR s.email LIKE ?
+            OR s.phoneNumber LIKE ?
+            OR CAST(s.programID AS TEXT) LIKE ?
+            OR p.programName LIKE ?
+        ORDER BY s.studentID
+    `).all(term, term, term, term, term, term);
 }
 
-// Update student information
-export function updateStudent(studentID, student) {
-    const query = db.prepare(`
+// Add student
+export function addStudent(student) {
+    const result = db.prepare(`
+        INSERT INTO students (
+            fullName,
+            dateOfBirth,
+            email,
+            phoneNumber,
+            programID,
+            isActive
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+        student.fullName,
+        student.dateOfBirth,
+        student.email,
+        student.phoneNumber,
+        student.programID,
+        student.isActive
+    );
+
+    return Number(result.lastInsertRowid);
+}
+
+// Update student
+export function updateStudent(id, student) {
+    return db.prepare(`
         UPDATE students
         SET
-            name = ?,
-            phone = ?,
+            fullName = ?,
+            dateOfBirth = ?,
             email = ?,
+            phoneNumber = ?,
             programID = ?,
-            country = ?
+            isActive = ?
         WHERE studentID = ?
-    `);
-
-    return query.run(
-        student.name,
-        student.phone,
+    `).run(
+        student.fullName,
+        student.dateOfBirth,
         student.email,
-        student.programID || null,
-        student.country,
-        studentID
+        student.phoneNumber,
+        student.programID,
+        student.isActive,
+        id
     );
 }
 
-// Delete a student
-export function deleteStudent(studentID) {
-    const query = db.prepare(`
+// Delete student
+export function deleteStudent(id) {
+    return db.prepare(`
         DELETE FROM students
         WHERE studentID = ?
-    `);
-
-    return query.run(studentID);
+    `).run(id);
 }

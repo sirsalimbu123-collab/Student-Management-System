@@ -1,95 +1,119 @@
-
 export default function studentsView() {
     return `
-        <section class="students-page">
+        <section class="students-container">
             <h1>Student Record Management</h1>
             <p>Add, view, search, update and delete student records.</p>
 
-            <section class="student-form-section">
-                <h2 id="formTitle">Add New Student</h2>
+            <form id="studentForm">
+                <input type="hidden" id="studentID">
 
-                <form id="studentForm">
-                    <div class="form-grid">
-                        <div>
-                            <label for="name">Full Name</label>
-                            <input type="text" id="name" name="name"
-                                placeholder="Enter student name" required>
-                        </div>
-
-                        <div>
-                            <label for="phone">Phone</label>
-                            <input type="tel" id="phone" name="phone"
-                                placeholder="Enter phone number" required>
-                        </div>
-
-                        <div>
-                            <label for="email">Email</label>
-                            <input type="email" id="email" name="email"
-                                placeholder="Enter email address" required>
-                        </div>
-
-                        <div>
-                            <label for="country">Country</label>
-                            <input type="text" id="country" name="country"
-                                placeholder="Enter country" required>
-                        </div>
-
-                        <div>
-                            <label for="programID">Programme ID (optional)</label>
-                            <input type="number" id="programID" name="programID"
-                                min="1" placeholder="Enter programme ID">
-                        </div>
+                <div class="student-form-grid">
+                    <div>
+                        <label for="fullName">Full Name</label>
+                        <input
+                            type="text"
+                            id="fullName"
+                            placeholder="Enter full name"
+                            required
+                        >
                     </div>
 
-                    <div class="form-actions">
-                        <button type="submit" id="submitButton">
-                            Add Student
-                        </button>
-
-                        <button type="button" id="cancelButton"
-                            class="cancel-button" hidden>
-                            Cancel Edit
-                        </button>
+                    <div>
+                        <label for="dateOfBirth">Date of Birth</label>
+                        <input
+                            type="date"
+                            id="dateOfBirth"
+                            required
+                        >
                     </div>
-                </form>
 
-                <p id="formMessage" role="status"></p>
-            </section>
+                    <div>
+                        <label for="email">Email</label>
+                        <input
+                            type="email"
+                            id="email"
+                            placeholder="Enter email"
+                            required
+                        >
+                    </div>
 
-            <section class="student-list-section">
-                <div class="student-list-heading">
-                    <h2>Student Records</h2>
+                    <div>
+                        <label for="phoneNumber">Phone Number</label>
+                        <input
+                            type="tel"
+                            id="phoneNumber"
+                            placeholder="Enter phone number"
+                            required
+                        >
+                    </div>
 
-                    <input type="search" id="searchInput"
-                        placeholder="Search by ID, name or email">
+                    <div>
+                        <label for="programID">Programme ID</label>
+                        <input
+                            type="number"
+                            id="programID"
+                            min="1"
+                            placeholder="Enter existing Programme ID"
+                            required
+                        >
+                    </div>
+
+                    <div class="student-active-field">
+                        <label for="isActive">Active Student</label>
+                        <input
+                            type="checkbox"
+                            id="isActive"
+                            checked
+                        >
+                    </div>
                 </div>
 
-                <p id="recordCount">Loading students...</p>
+                <div class="student-form-actions">
+                    <button type="submit" id="saveStudentButton">
+                        Add Student
+                    </button>
 
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Name</th>
-                                <th>Phone</th>
-                                <th>Email</th>
-                                <th>Programme</th>
-                                <th>Country</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="studentTableBody">
-                            <tr>
-                                <td colspan="7">Loading records...</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <button type="button" id="cancelStudentEdit" hidden>
+                        Cancel Edit
+                    </button>
                 </div>
-            </section>
+            </form>
+
+            <h2>Student Records</h2>
+
+            <input
+                type="search"
+                id="studentSearch"
+                placeholder="Search by ID, name, email, phone or programme..."
+            >
+
+            <p id="studentMessage" role="status"></p>
+
+            <div class="student-table-wrapper">
+                <table class="student-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Full Name</th>
+                            <th>Date of Birth</th>
+                            <th>Email</th>
+                            <th>Phone Number</th>
+                            <th>Programme ID</th>
+                            <th>Programme Name</th>
+                            <th>Active</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="studentsTableBody">
+                        <tr>
+                            <td colspan="9">Loading students...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
-        <script type="module" src="/assets/students.js"></script>
+        <script src="/assets/students.js"></script>
     `;
 }

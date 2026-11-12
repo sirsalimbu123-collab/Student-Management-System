@@ -1,85 +1,90 @@
+
 import { db } from "../db.js";
 
 // Get all programmes
 export function getAllProgrammes() {
-    const query = db.prepare(`
-        SELECT
-            programID,
-            programName,
-            description
+    return db.prepare(`
+        SELECT *
         FROM programmes
         ORDER BY programID DESC
-    `);
-
-    return query.all();
+    `).all();
 }
 
-// Get one programme by ID
+// Get one programme
 export function getProgrammeById(programID) {
-    const query = db.prepare(`
+    return db.prepare(`
         SELECT *
         FROM programmes
         WHERE programID = ?
-    `);
-
-    return query.get(programID);
+    `).get(programID);
 }
 
-// Search programmes by ID or name
-export function searchProgrammes(searchTerm) {
-    const query = db.prepare(`
-        SELECT
-            programID,
-            programName,
-            description
+// Search programmes
+export function searchProgrammes(search) {
+    const term = `%${search}%`;
+
+    return db.prepare(`
+        SELECT *
         FROM programmes
         WHERE
             CAST(programID AS TEXT) LIKE ?
             OR programName LIKE ?
+            OR description LIKE ?
+            OR duration LIKE ?
+            OR programLevel LIKE ?
         ORDER BY programID DESC
-    `);
-
-    const search = `%${searchTerm}%`;
-
-    return query.all(search, search);
+    `).all(term, term, term, term, term);
 }
 
-// Add a new programme
+// Add programme
 export function addProgramme(programme) {
-    const query = db.prepare(`
-        INSERT INTO programmes (programName, description)
-        VALUES (?, ?)
-    `);
-
-    return query.run(
+    return db.prepare(`
+        INSERT INTO programmes (
+            programName,
+            description,
+            duration,
+            startDate,
+            isActive,
+            programLevel
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
         programme.programName,
-        programme.description
+        programme.description,
+        programme.duration,
+        programme.startDate,
+        programme.isActive,
+        programme.programLevel
     );
 }
 
-// Update an existing programme
+// Update programme
 export function updateProgramme(programID, programme) {
-    const query = db.prepare(`
+    return db.prepare(`
         UPDATE programmes
         SET
             programName = ?,
-            description = ?
+            description = ?,
+            duration = ?,
+            startDate = ?,
+            isActive = ?,
+            programLevel = ?
         WHERE programID = ?
-    `);
-
-    return query.run(
+    `).run(
         programme.programName,
         programme.description,
+        programme.duration,
+        programme.startDate,
+        programme.isActive,
+        programme.programLevel,
         programID
     );
 }
 
-// Delete a programme
+// Delete programme
 export function deleteProgramme(programID) {
-    const query = db.prepare(`
+    return db.prepare(`
         DELETE FROM programmes
         WHERE programID = ?
-    `);
-
-    return query.run(programID);
+    `).run(programID);
 }

@@ -1,90 +1,99 @@
 
 export default function feesView() {
     return `
-        <section class="fees-page">
+        <section class="fees-container">
             <h1>Fee Management System</h1>
-            <p>Manage student course fees, payments and outstanding balances.</p>
+            <p>Manage student course fees and payment records.</p>
 
-            <section class="fee-form-section">
-                <h2 id="feeFormTitle">Add New Fee Record</h2>
+            <form id="feeForm">
+                <input type="hidden" id="feeID">
 
-                <form id="feeForm">
-                    <div class="fee-form-grid">
-                        <div>
-                            <label for="studentID">Student ID</label>
-                            <input type="number" id="studentID"
-                                min="1" required placeholder="Enter student ID">
-                        </div>
-
-                        <div>
-                            <label for="programID">Programme ID</label>
-                            <input type="number" id="programID"
-                                min="1" required placeholder="Enter programme ID">
-                        </div>
-
-                        <div>
-                            <label for="courseFee">Total Course Fee</label>
-                            <input type="number" id="courseFee"
-                                min="0.01" step="0.01" required
-                                placeholder="Enter total course fee">
-                        </div>
-
-                        <div>
-                            <label for="amountPaid">Amount Already Paid</label>
-                            <input type="number" id="amountPaid"
-                                min="0" step="0.01" required value="0"
-                                placeholder="Enter amount paid">
-                        </div>
+                <div class="fee-form-grid">
+                    <div>
+                        <label for="studentID">Student ID</label>
+                        <input type="number" id="studentID"
+                            min="1" required>
                     </div>
 
-                    <div class="fee-form-actions">
-                        <button type="submit" id="feeSubmitButton">
-                            Add Fee Record
-                        </button>
-
-                        <button type="button" id="feeCancelButton" hidden>
-                            Cancel Update
-                        </button>
+                    <div>
+                        <label for="programID">Programme ID</label>
+                        <input type="number" id="programID"
+                            min="1" required>
                     </div>
-                </form>
+
+                    <div>
+                        <label for="courseFee">Course Fee</label>
+                        <input type="number" id="courseFee"
+                            min="0" step="0.01" required>
+                    </div>
+
+                    <div>
+                        <label for="paymentStatus">Payment Status</label>
+                        <select id="paymentStatus" required>
+                            <option value="Unpaid">Unpaid</option>
+                            <option value="Partially Paid">Partially Paid</option>
+                            <option value="Paid">Paid</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="paymentDate">Payment Date</label>
+                        <input type="date" id="paymentDate">
+                    </div>
+
+                    <div class="fee-active-field">
+                        <label for="isActive">Active Record</label>
+                        <input type="checkbox" id="isActive" checked>
+                    </div>
+                </div>
+
+                <div class="fee-form-buttons">
+                    <button type="submit" id="saveFeeButton">
+                        Save Fee
+                    </button>
+
+                    <button type="button" id="cancelFeeButton">
+                        Clear Form
+                    </button>
+                </div>
 
                 <p id="feeMessage" role="status"></p>
-            </section>
+            </form>
 
-            <section class="fee-records-section">
-                <div class="fee-heading">
-                    <h2>Student Fee Records</h2>
+            <hr>
 
-                    <input type="search" id="feeSearch"
-                        placeholder="Search by student ID or name">
-                </div>
+            <h2>Fee Records</h2>
 
-                <p id="feeCount">Loading fee records...</p>
+            <div class="fee-search">
+                <input
+                    type="search"
+                    id="feeSearch"
+                    placeholder="Search by fee ID, student, programme or status"
+                >
+                <button type="button" id="searchFeeButton">
+                    Search
+                </button>
+            </div>
 
-                <div class="fee-table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Fee ID</th>
-                                <th>Student ID</th>
-                                <th>Student Name</th>
-                                <th>Programme</th>
-                                <th>Course Fee</th>
-                                <th>Amount Paid</th>
-                                <th>Balance</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="feeTableBody">
-                            <tr>
-                                <td colspan="9">Loading records...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            <div class="fee-table-wrapper">
+                <table class="fee-table">
+                    <thead>
+                        <tr>
+                            <th>Fee ID</th>
+                            <th>Student ID</th>
+                            <th>Student Name</th>
+                            <th>Programme ID</th>
+                            <th>Programme</th>
+                            <th>Course Fee</th>
+                            <th>Payment Status</th>
+                            <th>Payment Date</th>
+                            <th>Active</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="feeTableBody"></tbody>
+                </table>
+            </div>
         </section>
 
         <script type="module" src="/assets/fees.js"></script>

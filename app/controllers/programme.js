@@ -1,3 +1,4 @@
+
 import {
     getAllProgrammes,
     getProgrammeById,
@@ -8,194 +9,176 @@ import {
 } from "../models/programme.js";
 
 function jsonResponse(data, status = 200) {
-    return new Response(JSON.stringify(data), {
-        status,
-        headers: {
-            "content-type": "application/json"
+    return Response.json(data, { status });
+}
+
+function validateProgramme(body) {
+    const programName = String(body.programName || "").trim();
+    const description = String(body.description || "").trim();
+    const duration = String(body.duration || "").trim();
+    const startDate = body.startDate || null;
+    const programLevel = String(body.programLevel || "").trim();
+
+    const isActive =
+        body.isActive === true ||
+        body.isActive === 1 ||
+        body.isActive === "1";
+
+    if (!programName) {
+        return { error: "Programme name is required." };
+    }
+
+    if (!duration) {
+        return { error: "Programme duration is required." };
+    }
+
+    if (!programLevel) {
+        return { error: "Programme level is required." };
+    }
+
+    if (
+        startDate &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(startDate)
+    ) {
+        return { error: "Enter a valid start date." };
+    }
+
+    return {
+        programme: {
+            programName,
+            description,
+            duration,
+            startDate,
+            isActive: isActive ? 1 : 0,
+            programLevel
         }
-    });
-}
-
-function validID(value) {
-    return Number.isInteger(Number(value)) && Number(value) > 0;
-}
-
-async function readJSON(request) {
-    try {
-        return await request.json();
-    } catch {
-        return null;
-    }
-}
-
-function handleDatabaseError(error) {
-    console.error(error);
-
-    if (error.message.includes("UNIQUE")) {
-        return jsonResponse({
-            error: "This programme name already exists."
-        }, 400);
-    }
-
-    if (error.message.includes("FOREIGN KEY")) {
-        return jsonResponse({
-            error: "This programme cannot be deleted because it is linked to student or fee records."
-        }, 400);
-    }
-
-    return jsonResponse({
-        error: "A database error occurred."
-    }, 500);
+    };
 }
 
 export default async function programmeController({ request }) {
     const url = new URL(request.url);
-    const method = request.method;
+    const path = url.pathname;
 
-    // GET all programmes or search programmes
-    if (method === "GET" && url.pathname === "/programmes") {
-        const search = url.searchParams.get("search");
+    try {
+        // Get all or search programmes
+        if (request.method === "GET" && path === "/programmes") {
+            const search = url.searchParams.get("search");
 
-        try {
-            const programmes = search
-                ? searchProgrammes(search)
-                : getAllProgrammes();
-
-            return jsonResponse(programmes);
-        } catch (error) {
-            return handleDatabaseError(error);
+            return jsonResponse(
+                search
+                    ? searchProgrammes(search)
+                    : getAllProgrammes()
+            );
         }
-    }
 
-    // GET one programme by ID
-    if (
-        method === "GET" &&
-        /^\/programmes\/\d+$/.test(url.pathname)
-    ) {
-        const programID = Number(url.pathname.split("/")[2]);
-
-        try {
+        // Get one programme
+        if (
+            request.method === "GET" &&
+            /^\/programmes\/\d+$/.test(path)
+        ) {
+            const programID = Number(path.split("/")[2]);
             const programme = getProgrammeById(programID);
 
             if (!programme) {
-                return jsonResponse({
-                    error: "Programme not found."
-                }, 404);
+                return jsonResponse(
+                    { error: "Programme not found." },
+                    404
+                );
             }
 
             return jsonResponse(programme);
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // POST - Add a programme
-    if (method === "POST" && url.pathname === "/programmes") {
-        const body = await readJSON(request);
-
-        if (!body) {
-            return jsonResponse({
-                error: "Invalid JSON data."
-            }, 400);
         }
 
-        const programName = body.programName?.trim();
-        const description = body.description?.trim() || "";
+        // Add programme
+        if (request.method === "POST" && path === "/programmes") {
+            const body = await request.json();
+            const result = validateProgramme(body);
 
-        if (!programName) {
-            return jsonResponse({
-                error: "Programme name is required."
-            }, 400);
-        }
+            if (result.error) {
+                return jsonResponse({ error: result.error }, 400);
+            }
 
-        try {
-            const result = addProgramme({
-                programName,
-                description
-            });
+            const added = addProgramme(result.programme);
 
             return jsonResponse({
                 message: "Programme added successfully.",
-                programID: Number(result.lastInsertRowid)
+                programID: Number(added.lastInsertRowid)
             }, 201);
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // PUT - Update a programme
-    if (
-        method === "PUT" &&
-        /^\/programmes\/\d+$/.test(url.pathname)
-    ) {
-        const programID = Number(url.pathname.split("/")[2]);
-
-        const existingProgramme = getProgrammeById(programID);
-
-        if (!existingProgramme) {
-            return jsonResponse({
-                error: "Programme not found."
-            }, 404);
         }
 
-        const body = await readJSON(request);
+        // Update programme
+        if (
+            request.method === "PUT" &&
+            /^\/programmes\/\d+$/.test(path)
+        ) {
+            const programID = Number(path.split("/")[2]);
+            const body = await request.json();
+            const result = validateProgramme(body);
 
-        if (!body) {
-            return jsonResponse({
-                error: "Invalid JSON data."
-            }, 400);
-        }
+            if (result.error) {
+                return jsonResponse({ error: result.error }, 400);
+            }
 
-        const programName = body.programName?.trim();
-        const description = body.description?.trim() || "";
+            const updated = updateProgramme(
+                programID,
+                result.programme
+            );
 
-        if (!programName) {
-            return jsonResponse({
-                error: "Programme name is required."
-            }, 400);
-        }
-
-        try {
-            updateProgramme(programID, {
-                programName,
-                description
-            });
+            if (updated.changes === 0) {
+                return jsonResponse(
+                    { error: "Programme not found." },
+                    404
+                );
+            }
 
             return jsonResponse({
                 message: "Programme updated successfully."
             });
-        } catch (error) {
-            return handleDatabaseError(error);
-        }
-    }
-
-    // DELETE - Delete a programme
-    if (
-        method === "DELETE" &&
-        /^\/programmes\/\d+$/.test(url.pathname)
-    ) {
-        const programID = Number(url.pathname.split("/")[2]);
-
-        const existingProgramme = getProgrammeById(programID);
-
-        if (!existingProgramme) {
-            return jsonResponse({
-                error: "Programme not found."
-            }, 404);
         }
 
-        try {
-            deleteProgramme(programID);
+        // Delete programme
+        if (
+            request.method === "DELETE" &&
+            /^\/programmes\/\d+$/.test(path)
+        ) {
+            const programID = Number(path.split("/")[2]);
+            const deleted = deleteProgramme(programID);
+
+            if (deleted.changes === 0) {
+                return jsonResponse(
+                    { error: "Programme not found." },
+                    404
+                );
+            }
 
             return jsonResponse({
                 message: "Programme deleted successfully."
             });
-        } catch (error) {
-            return handleDatabaseError(error);
         }
-    }
 
-    return jsonResponse({
-        error: "Programme route not found."
-    }, 404);
+        return jsonResponse(
+            { error: "Programme route not found." },
+            404
+        );
+
+    } catch (error) {
+        if (error instanceof SyntaxError) {
+            return jsonResponse(
+                { error: "Invalid request data." },
+                400
+            );
+        }
+
+        if (error.code === "ERR_SQLITE_ERROR") {
+            return jsonResponse({
+                error: "Could not save programme. Check for duplicate programme names."
+            }, 400);
+        }
+
+        console.error(error);
+
+        return jsonResponse({
+            error: "An unexpected error occurred."
+        }, 500);
+    }
 }
