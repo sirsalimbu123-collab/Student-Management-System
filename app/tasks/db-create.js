@@ -19,13 +19,14 @@ CREATE TABLE IF NOT EXISTS programmes (
 );
 
     -- Student Management (Sirsa)
-    CREATE TABLE IF NOT EXISTS students (
+   
+CREATE TABLE IF NOT EXISTS students (
     studentID INTEGER PRIMARY KEY AUTOINCREMENT,
     fullName TEXT NOT NULL,
     dateOfBirth TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     phoneNumber TEXT NOT NULL,
-    programID INTEGER,
+    programID INTEGER NOT NULL,
     isActive INTEGER NOT NULL DEFAULT 1,
 
     FOREIGN KEY (programID)

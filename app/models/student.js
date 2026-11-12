@@ -1,69 +1,91 @@
+
 import { db } from "../db.js";
 
 // Get all students
 export function getAllStudents() {
     return db.prepare(`
         SELECT
-            s.studentID,
-            s.fullName,
-            s.dateOfBirth,
-            s.email,
-            s.phoneNumber,
-            s.programID,
-            p.programName,
-            s.isActive
-        FROM students s
-        LEFT JOIN programmes p
-            ON s.programID = p.programID
-        ORDER BY s.studentID
-    `).all();
+            students.studentID,
+            students.fullName,
+            students.dateOfBirth,
+            students.email,
+            students.phoneNumber,
+            students.programID,
+            students.isActive,
+            programmes.programName
+        FROM students
+        LEFT JOIN programmes
+            ON students.programID = programmes.programID
+        ORDER BY students.studentID DESC
+    `).all().map(student => ({
+        ...student,
+        isActive: Boolean(student.isActive)
+    }));
 }
 
 // Get one student
 export function getStudentById(id) {
-    return db.prepare(`
+    const student = db.prepare(`
         SELECT
-            s.studentID,
-            s.fullName,
-            s.dateOfBirth,
-            s.email,
-            s.phoneNumber,
-            s.programID,
-            p.programName,
-            s.isActive
-        FROM students s
-        LEFT JOIN programmes p
-            ON s.programID = p.programID
-        WHERE s.studentID = ?
+            students.studentID,
+            students.fullName,
+            students.dateOfBirth,
+            students.email,
+            students.phoneNumber,
+            students.programID,
+            students.isActive,
+            programmes.programName
+        FROM students
+        LEFT JOIN programmes
+            ON students.programID = programmes.programID
+        WHERE students.studentID = ?
     `).get(id);
+
+    if (!student) return null;
+
+    return {
+        ...student,
+        isActive: Boolean(student.isActive)
+    };
 }
 
 // Search students
 export function searchStudents(search) {
-    const term = `%${search}%`;
+    const keyword = `%${search}%`;
 
     return db.prepare(`
         SELECT
-            s.studentID,
-            s.fullName,
-            s.dateOfBirth,
-            s.email,
-            s.phoneNumber,
-            s.programID,
-            p.programName,
-            s.isActive
-        FROM students s
-        LEFT JOIN programmes p
-            ON s.programID = p.programID
+            students.studentID,
+            students.fullName,
+            students.dateOfBirth,
+            students.email,
+            students.phoneNumber,
+            students.programID,
+            students.isActive,
+            programmes.programName
+        FROM students
+        LEFT JOIN programmes
+            ON students.programID = programmes.programID
         WHERE
-            CAST(s.studentID AS TEXT) LIKE ?
-            OR s.fullName LIKE ?
-            OR s.email LIKE ?
-            OR s.phoneNumber LIKE ?
-            OR CAST(s.programID AS TEXT) LIKE ?
-            OR p.programName LIKE ?
-        ORDER BY s.studentID
-    `).all(term, term, term, term, term, term);
+            students.fullName LIKE ?
+            OR students.email LIKE ?
+            OR students.phoneNumber LIKE ?
+        ORDER BY students.studentID DESC
+    `).all(keyword, keyword, keyword).map(student => ({
+        ...student,
+        isActive: Boolean(student.isActive)
+    }));
+}
+
+// Check whether programme exists
+export function programmeExists(programID) {
+    return Boolean(
+        db.prepare(`
+            SELECT programID
+            FROM programmes
+            WHERE programID = ?
+        `).get(programID)
+    );
 }
 
 // Add student
@@ -84,7 +106,7 @@ export function addStudent(student) {
         student.email,
         student.phoneNumber,
         student.programID,
-        student.isActive
+        student.isActive ? 1 : 0
     );
 
     return Number(result.lastInsertRowid);
@@ -108,9 +130,9 @@ export function updateStudent(id, student) {
         student.email,
         student.phoneNumber,
         student.programID,
-        student.isActive,
+        student.isActive ? 1 : 0,
         id
-    );
+    ).changes;
 }
 
 // Delete student
@@ -118,5 +140,5 @@ export function deleteStudent(id) {
     return db.prepare(`
         DELETE FROM students
         WHERE studentID = ?
-    `).run(id);
+    `).run(id).changes;
 }

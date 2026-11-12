@@ -103,10 +103,10 @@ export default async function server(request) {
         }
 
         if (path === "/students-page") {
-            return studentsPageController({ request });
-        }
+    return studentsPageController({ request });
+}
 
-        return studentController({ request });
+return studentController(request);
     }
 
     // 8. Fee management
