@@ -41,7 +41,7 @@ async function loadProgrammes(search = "") {
         if (programmes.length === 0) {
             tableBody.innerHTML = `
                 <tr>
-                    <td colspan="8">No programmes found.</td>
+                    <td colspan="9">No programmes found.</td>
                 </tr>
             `;
             return;
@@ -62,6 +62,7 @@ async function loadProgrammes(search = "") {
                         : "Inactive"}
                 </td>
                 <td>${escapeHTML(programme.programLevel)}</td>
+                <td>${escapeHTML(programme.associatedStudentIDs)}</td>
                 <td>
                     <button
                         type="button"
@@ -176,7 +177,6 @@ tableBody.addEventListener("click", async event => {
             startDateInput.value = programme.startDate || "";
             isActiveInput.checked =
                 Number(programme.isActive) === 1;
-
             programLevelInput.value = programme.programLevel;
 
             document.getElementById("saveProgrammeButton").textContent =

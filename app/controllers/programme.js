@@ -169,9 +169,21 @@ export default async function programmeController({ request }) {
             );
         }
 
-        if (error.code === "ERR_SQLITE_ERROR") {
+        if (
+            error.code === "ERR_SQLITE_ERROR" &&
+            String(error.message).includes("UNIQUE")
+        ) {
             return jsonResponse({
-                error: "Could not save programme. Check for duplicate programme names."
+                error: "A programme with this name already exists."
+            }, 400);
+        }
+
+        if (
+            error.code === "ERR_SQLITE_ERROR" &&
+            String(error.message).includes("FOREIGN KEY")
+        ) {
+            return jsonResponse({
+                error: "This programme has associated students and cannot be deleted."
             }, 400);
         }
 

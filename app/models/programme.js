@@ -1,19 +1,37 @@
 
 import { db } from "../db.js";
 
-// Get all programmes
+// Get all programmes with their associated student IDs
 export function getAllProgrammes() {
     return db.prepare(`
-        SELECT *
+        SELECT
+            programmes.*,
+            COALESCE(
+                (
+                    SELECT group_concat(studentID, ', ')
+                    FROM students
+                    WHERE students.programID = programmes.programID
+                ),
+                'None'
+            ) AS associatedStudentIDs
         FROM programmes
         ORDER BY programID DESC
     `).all();
 }
 
-// Get one programme
+// Get one programme with its associated student IDs
 export function getProgrammeById(programID) {
     return db.prepare(`
-        SELECT *
+        SELECT
+            programmes.*,
+            COALESCE(
+                (
+                    SELECT group_concat(studentID, ', ')
+                    FROM students
+                    WHERE students.programID = programmes.programID
+                ),
+                'None'
+            ) AS associatedStudentIDs
         FROM programmes
         WHERE programID = ?
     `).get(programID);
@@ -24,15 +42,24 @@ export function searchProgrammes(search) {
     const term = `%${search}%`;
 
     return db.prepare(`
-        SELECT *
+        SELECT
+            programmes.*,
+            COALESCE(
+                (
+                    SELECT group_concat(studentID, ', ')
+                    FROM students
+                    WHERE students.programID = programmes.programID
+                ),
+                'None'
+            ) AS associatedStudentIDs
         FROM programmes
         WHERE
-            CAST(programID AS TEXT) LIKE ?
-            OR programName LIKE ?
-            OR description LIKE ?
-            OR duration LIKE ?
-            OR programLevel LIKE ?
-        ORDER BY programID DESC
+            CAST(programmes.programID AS TEXT) LIKE ?
+            OR programmes.programName LIKE ?
+            OR programmes.description LIKE ?
+            OR programmes.duration LIKE ?
+            OR programmes.programLevel LIKE ?
+        ORDER BY programmes.programID DESC
     `).all(term, term, term, term, term);
 }
 

@@ -92,9 +92,11 @@ export default function programmesView() {
                             <th>Start Date</th>
                             <th>Active</th>
                             <th>Programme Level</th>
+                            <th>Associated Student IDs</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
+
                     <tbody id="programmeTableBody"></tbody>
                 </table>
             </div>

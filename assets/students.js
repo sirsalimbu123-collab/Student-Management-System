@@ -1,7 +1,10 @@
 
 document.addEventListener("DOMContentLoaded", () => {
 
-    // Get HTML elements
+    // =====================================
+    // 1. GET HTML ELEMENTS
+    // =====================================
+
     const studentForm = document.getElementById("studentForm");
     const studentIDInput = document.getElementById("studentID");
     const fullNameInput = document.getElementById("fullName");
@@ -14,10 +17,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const studentsTableBody = document.getElementById("studentsTableBody");
     const studentSearch = document.getElementById("studentSearch");
     const studentMessage = document.getElementById("studentMessage");
-    const saveStudentButton = document.getElementById("saveStudentButton");
-    const cancelStudentEdit = document.getElementById("cancelStudentEdit");
 
-    // Check required elements
+    // Button IDs must match students.js view
+    const AddStudentButton = document.getElementById("AddStudentButton");
+    const cancelStudentEdit = document.getElementById("cancelStudentEdit");
+    const clearStudentFormButton = document.getElementById("clearStudentForm");
+
+
+    // =====================================
+    // 2. CHECK REQUIRED HTML ELEMENTS
+    // =====================================
+
     const elements = {
         studentForm,
         studentIDInput,
@@ -30,8 +40,9 @@ document.addEventListener("DOMContentLoaded", () => {
         studentsTableBody,
         studentSearch,
         studentMessage,
-        saveStudentButton,
-        cancelStudentEdit
+        AddStudentButton,
+        cancelStudentEdit,
+        clearStudentFormButton
     };
 
     for (const [name, element] of Object.entries(elements)) {
@@ -41,7 +52,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Safely read JSON responses
+
+    // =====================================
+    // 3. READ SERVER RESPONSES
+    // =====================================
+
     async function readResponse(response) {
         const text = await response.text();
 
@@ -55,7 +70,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Escape HTML
+
+    // =====================================
+    // 4. ESCAPE HTML
+    // =====================================
+
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, character => ({
             "&": "&amp;",
@@ -66,14 +85,28 @@ document.addEventListener("DOMContentLoaded", () => {
         })[character]);
     }
 
-    // Show message
+
+    // =====================================
+    // 5. DISPLAY MESSAGES
+    // =====================================
+
     function showMessage(message, isError = false) {
         studentMessage.textContent = message;
         studentMessage.style.color = isError ? "red" : "green";
     }
 
-    // Load students
+
+    // =====================================
+    // 6. LOAD STUDENTS
+    // =====================================
+
     async function loadStudents(search = "") {
+        studentsTableBody.innerHTML = `
+            <tr>
+                <td colspan="9">Loading students...</td>
+            </tr>
+        `;
+
         try {
             const url = search
                 ? `/students?search=${encodeURIComponent(search)}`
@@ -83,7 +116,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const students = await readResponse(response);
 
             if (!response.ok) {
-                throw new Error(students.error || "Could not load students.");
+                throw new Error(
+                    students.error || "Could not load students."
+                );
             }
 
             if (!Array.isArray(students)) {
@@ -101,46 +136,64 @@ document.addEventListener("DOMContentLoaded", () => {
 
             studentsTableBody.innerHTML = students.map(student => `
                 <tr>
-                    <td>${student.studentID}</td>
+                    <td>${escapeHTML(student.studentID)}</td>
                     <td>${escapeHTML(student.fullName)}</td>
                     <td>${escapeHTML(student.dateOfBirth)}</td>
                     <td>${escapeHTML(student.email)}</td>
                     <td>${escapeHTML(student.phoneNumber)}</td>
-                    <td>${student.programID ?? ""}</td>
+                    <td>${escapeHTML(student.programID ?? "")}</td>
                     <td>${escapeHTML(student.programName || "Not available")}</td>
                     <td>${student.isActive ? "Yes" : "No"}</td>
                     <td>
                         <button
                             type="button"
                             class="edit-student"
-                            data-id="${student.studentID}"
-                        >Edit</button>
+                            data-id="${escapeHTML(student.studentID)}">
+                            Edit
+                        </button>
 
                         <button
                             type="button"
                             class="delete-student"
-                            data-id="${student.studentID}"
-                        >Delete</button>
+                            data-id="${escapeHTML(student.studentID)}">
+                            Delete
+                        </button>
                     </td>
                 </tr>
             `).join("");
 
         } catch (error) {
+            studentsTableBody.innerHTML = `
+                <tr>
+                    <td colspan="9">Could not load student records.</td>
+                </tr>
+            `;
+
             showMessage(error.message, true);
             console.error("Load students error:", error);
         }
     }
 
-    // Reset form
+
+    // =====================================
+    // 7. RESET STUDENT FORM
+    // =====================================
+
     function resetStudentForm() {
         studentForm.reset();
+
         studentIDInput.value = "";
         isActiveInput.checked = true;
-        saveStudentButton.textContent = "Add Student";
+
+        AddStudentButton.textContent = "Add Student";
         cancelStudentEdit.hidden = true;
     }
 
-    // Add or update student
+
+    // =====================================
+    // 8. ADD OR UPDATE STUDENT
+    // =====================================
+
     studentForm.addEventListener("submit", async event => {
         event.preventDefault();
 
@@ -170,11 +223,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const result = await readResponse(response);
 
             if (!response.ok) {
-                throw new Error(result.error || "Could not save student.");
+                throw new Error(
+                    result.error || "Could not save student."
+                );
             }
 
-            showMessage(result.message);
+            showMessage(result.message || "Student saved successfully.");
+
             resetStudentForm();
+
             await loadStudents(studentSearch.value.trim());
 
         } catch (error) {
@@ -183,13 +240,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Edit and delete student
+
+    // =====================================
+    // 9. EDIT AND DELETE STUDENTS
+    // =====================================
+
     studentsTableBody.addEventListener("click", async event => {
 
         const editButton = event.target.closest(".edit-student");
         const deleteButton = event.target.closest(".delete-student");
 
-        // Edit
+
+        // EDIT STUDENT
+
         if (editButton) {
             try {
                 const response = await fetch(
@@ -199,7 +262,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const student = await readResponse(response);
 
                 if (!response.ok) {
-                    throw new Error(student.error || "Could not load student.");
+                    throw new Error(
+                        student.error || "Could not load student."
+                    );
                 }
 
                 studentIDInput.value = student.studentID;
@@ -210,10 +275,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 programIDInput.value = student.programID ?? "";
                 isActiveInput.checked = Boolean(student.isActive);
 
-                saveStudentButton.textContent = "Update Student";
+                AddStudentButton.textContent = "Update Student";
                 cancelStudentEdit.hidden = false;
 
-                studentForm.scrollIntoView({ behavior: "smooth" });
+                studentForm.scrollIntoView({
+                    behavior: "smooth"
+                });
 
             } catch (error) {
                 showMessage(error.message, true);
@@ -221,7 +288,9 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // Delete
+
+        // DELETE STUDENT
+
         if (deleteButton) {
             const id = deleteButton.dataset.id;
 
@@ -237,10 +306,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 const result = await readResponse(response);
 
                 if (!response.ok) {
-                    throw new Error(result.error || "Could not delete student.");
+                    throw new Error(
+                        result.error || "Could not delete student."
+                    );
                 }
 
-                showMessage(result.message);
+                showMessage(result.message || "Student deleted successfully.");
+
                 await loadStudents(studentSearch.value.trim());
 
             } catch (error) {
@@ -250,15 +322,40 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Cancel editing
-    cancelStudentEdit.addEventListener("click", resetStudentForm);
 
-    // Search
+    // =====================================
+    // 10. CANCEL EDITING
+    // =====================================
+
+    cancelStudentEdit.addEventListener("click", () => {
+        resetStudentForm();
+        studentMessage.textContent = "";
+    });
+
+
+    // =====================================
+    // 11. CLEAR FORM
+    // =====================================
+
+    clearStudentFormButton.addEventListener("click", () => {
+        resetStudentForm();
+        studentMessage.textContent = "";
+    });
+
+
+    // =====================================
+    // 12. SEARCH STUDENTS
+    // =====================================
+
     studentSearch.addEventListener("input", () => {
         loadStudents(studentSearch.value.trim());
     });
 
-    // Initial load
+
+    // =====================================
+    // 13. INITIAL LOAD
+    // =====================================
+
     loadStudents();
 
 });

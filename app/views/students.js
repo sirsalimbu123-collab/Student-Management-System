@@ -1,21 +1,18 @@
 
 export default function studentsView() {
     return `
-        <section class="page-container">
+        <section class="students-container">
 
-            <h2>Student Record Management</h2>
+            <h1>Student Record Management</h1>
+            <p>Manage student records and programme associations.</p>
 
-            <section class="form-section">
-                <h3>Student Details</h3>
+            <form id="studentForm">
 
-                <form id="studentForm">
+                <input type="hidden" id="studentID">
 
-                    <input
-                        type="hidden"
-                        id="studentID"
-                    >
+                <div class="student-form-grid">
 
-                    <div class="form-group">
+                    <div>
                         <label for="fullName">Full Name</label>
                         <input
                             type="text"
@@ -26,7 +23,7 @@ export default function studentsView() {
                         >
                     </div>
 
-                    <div class="form-group">
+                    <div>
                         <label for="dateOfBirth">Date of Birth</label>
                         <input
                             type="date"
@@ -36,7 +33,7 @@ export default function studentsView() {
                         >
                     </div>
 
-                    <div class="form-group">
+                    <div>
                         <label for="email">Email</label>
                         <input
                             type="email"
@@ -47,7 +44,7 @@ export default function studentsView() {
                         >
                     </div>
 
-                    <div class="form-group">
+                    <div>
                         <label for="phoneNumber">Phone Number</label>
                         <input
                             type="tel"
@@ -58,7 +55,7 @@ export default function studentsView() {
                         >
                     </div>
 
-                    <div class="form-group">
+                    <div>
                         <label for="programID">Programme ID</label>
                         <input
                             type="number"
@@ -70,7 +67,7 @@ export default function studentsView() {
                         >
                     </div>
 
-                    <div class="form-group">
+                    <div class="student-active-field">
                         <label for="isActive">Active Student</label>
                         <input
                             type="checkbox"
@@ -80,66 +77,69 @@ export default function studentsView() {
                         >
                     </div>
 
-                    <div class="form-buttons">
-                        <button
-                            type="submit"
-                            id="saveStudentButton"
-                        >
-                            Add Student
-                        </button>
+                </div>
 
-                        <button
-                            type="button"
-                            id="cancelStudentEdit"
-                            hidden
-                        >
-                            Cancel
-                        </button>
-                    </div>
+                <div class="student-form-buttons">
 
-                </form>
+                    <button type="submit" id="AddStudentButton">
+                        Add Student
+                    </button>
+
+                    <button type="button" id="clearStudentForm">
+                        Clear Form
+                    </button>
+
+                    <button
+                        type="button"
+                        id="cancelStudentEdit"
+                        hidden
+                    >
+                        Cancel
+                    </button>
+
+                </div>
 
                 <p id="studentMessage"></p>
-            </section>
 
-            <section class="table-section">
+            </form>
 
-                <h3>Student Records</h3>
+            <h2>Student Records</h2>
 
-                <div class="form-group">
-                    <label for="studentSearch">Search Students</label>
-                    <input
-                        type="search"
-                        id="studentSearch"
-                        placeholder="Search by name, email or phone number"
-                    >
-                </div>
+            <div class="student-search">
+                <input
+                    type="search"
+                    id="studentSearch"
+                    placeholder="Search by name, email or phone number"
+                >
+            </div>
 
-                <div class="table-container">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Student ID</th>
-                                <th>Full Name</th>
-                                <th>Date of Birth</th>
-                                <th>Email</th>
-                                <th>Phone Number</th>
-                                <th>Programme ID</th>
-                                <th>Programme Name</th>
-                                <th>Active Student</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
+            <div class="student-table-wrapper">
 
-                        <tbody id="studentsTableBody">
-                            <tr>
-                                <td colspan="9">Loading students...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <table class="student-table">
 
-            </section>
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Full Name</th>
+                            <th>Date of Birth</th>
+                            <th>Email</th>
+                            <th>Phone Number</th>
+                            <th>Programme ID</th>
+                            <th>Programme Name</th>
+                            <th>Active Student</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="studentsTableBody">
+                        <tr>
+                            <td colspan="9">Loading students...</td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
 
         </section>
 
