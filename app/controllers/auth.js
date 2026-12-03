@@ -1,3 +1,4 @@
+
 import {
     authenticateUser,
     createSession,
@@ -18,7 +19,7 @@ function jsonResponse(data, status = 200, headers = {}) {
 export default async function authController({ request }) {
     const url = new URL(request.url);
 
-    // Login
+    // Administrator login
     if (request.method === "POST" && url.pathname === "/login") {
         let body;
 
@@ -37,19 +38,19 @@ export default async function authController({ request }) {
             }, 400);
         }
 
-        const user = await authenticateUser(username, password);
+        const admin = await authenticateUser(username, password);
 
-        if (!user) {
+        if (!admin) {
             return jsonResponse({
                 error: "Incorrect username or password."
             }, 401);
         }
 
-        const token = await createSession(user.userID);
+        const token = await createSession(admin.adminID);
 
         return jsonResponse({
             message: "Login successful.",
-            role: user.role
+            username: admin.username
         }, 200, {
             "Set-Cookie":
                 `session_token=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`
@@ -58,21 +59,19 @@ export default async function authController({ request }) {
 
     // Check current login
     if (request.method === "GET" && url.pathname === "/auth/me") {
-        const user = await getLoggedInUser(request);
+        const admin = await getLoggedInUser(request);
 
-        if (!user) {
+        if (!admin) {
             return jsonResponse({ error: "Not logged in." }, 401);
         }
 
         return jsonResponse({
-            userID: user.userID,
-            fullName: user.fullName,
-            username: user.username,
-            role: user.role
+            adminID: admin.adminID,
+            username: admin.username
         });
     }
 
-    // Logout
+    // Administrator logout
     if (request.method === "POST" && url.pathname === "/logout") {
         await deleteSession(request);
 
@@ -84,5 +83,7 @@ export default async function authController({ request }) {
         });
     }
 
-    return jsonResponse({ error: "Authentication route not found." }, 404);
+    return jsonResponse({
+        error: "Authentication route not found."
+    }, 404);
 }

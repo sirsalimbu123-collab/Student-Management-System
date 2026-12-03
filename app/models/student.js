@@ -16,7 +16,7 @@ export function getAllStudents() {
         FROM students
         LEFT JOIN programmes
             ON students.programID = programmes.programID
-        ORDER BY students.studentID DESC
+        ORDER BY students.studentID ASC
     `).all().map(student => ({
         ...student,
         isActive: Boolean(student.isActive)
@@ -50,6 +50,7 @@ export function getStudentById(id) {
 }
 
 // Search students
+// Search students
 export function searchStudents(search) {
     const keyword = `%${search}%`;
 
@@ -70,8 +71,9 @@ export function searchStudents(search) {
             students.fullName LIKE ?
             OR students.email LIKE ?
             OR students.phoneNumber LIKE ?
-        ORDER BY students.studentID DESC
-    `).all(keyword, keyword, keyword).map(student => ({
+            OR programmes.programName LIKE ?
+        ORDER BY students.studentID ASC
+    `).all(keyword, keyword, keyword, keyword).map(student => ({
         ...student,
         isActive: Boolean(student.isActive)
     }));

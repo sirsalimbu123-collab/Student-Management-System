@@ -1,4 +1,5 @@
-export default function render(viewFn) {
+
+export default function render(viewFn, showNavigation = true) {
     const content = viewFn();
 
     const html = `<!DOCTYPE html>
@@ -6,18 +7,25 @@ export default function render(viewFn) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Management Sytem</title>
+    <title>Edu Tech Solutions</title>
     <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-    <header>
-        <h2>Student Management System</h2>
 
+    <header>
+        <h2>Edu Tech Solutions</h2>
+ ${showNavigation ? `
         <nav>
             <a href="/">Home</a>
-            <a href="/login-page">Login</a>
-        <button id="logoutButton" type="button">Logout</button>
+            <a href="/students-page">Students</a>
+            <a href="/fees-page">Fees</a>
+            <a href="/programmes-page">Programmes</a>
+
+            <button id="logoutButton" type="button">
+                Logout
+            </button>
         </nav>
+        `:""}
     </header>
 
     <main>
@@ -27,6 +35,7 @@ export default function render(viewFn) {
     <footer>
         <p>&copy; Edu Tech Solutions</p>
     </footer>
+
     <script type="module" src="/assets/logout.js"></script>
 
 </body>

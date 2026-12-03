@@ -31,7 +31,25 @@ export function getFeeById(feeID) {
         WHERE fees.feeID = ?
     `).get(feeID);
 }
-
+// NEW: Get fee records belonging to one student
+export function getFeesByStudentId(studentID) {
+    return db.prepare(`
+        SELECT
+            fees.feeID,
+            fees.studentID,
+            fees.programID,
+            fees.courseFee,
+            fees.paymentStatus,
+            fees.paymentDate,
+            programmes.programName
+        FROM fees
+        LEFT JOIN programmes
+            ON fees.programID = programmes.programID
+        WHERE fees.studentID = ?
+          AND fees.isActive = 1
+        ORDER BY fees.feeID DESC
+    `).all(studentID);
+}
 // Search fee records
 export function searchFees(search) {
     const term = `%${search}%`;

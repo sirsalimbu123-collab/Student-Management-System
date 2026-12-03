@@ -1,20 +1,19 @@
+
 import { db } from "../db.js";
 
 const encoder = new TextEncoder();
 const ITERATIONS = 310000;
 const SESSION_DAYS = 1;
 
-// Convert bytes to Base64
 function toBase64(bytes) {
     return btoa(String.fromCharCode(...bytes));
 }
 
-// Convert Base64 to bytes
 function fromBase64(value) {
     return Uint8Array.from(atob(value), c => c.charCodeAt(0));
 }
 
-// Hash a password using PBKDF2
+// Hash administrator password using PBKDF2
 async function hashPassword(password) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
 
@@ -96,72 +95,73 @@ async function hashToken(token) {
         .join("");
 }
 
-// Create user account
-export async function createUser(user) {
-    const passwordHash = await hashPassword(user.password);
+// Create the single Administrator account
+export async function createAdministrator(username, password) {
+    const existing = db.prepare(`
+        SELECT adminID FROM administrators
+    `).get();
 
-    const query = db.prepare(`
-        INSERT INTO users
-        (fullName, username, email, passwordHash, role)
-        VALUES (?, ?, ?, ?, ?)
-    `);
+    if (existing) {
+        throw new Error("An Administrator account already exists.");
+    }
 
-    return query.run(
-        user.fullName,
-        user.username,
-        user.email,
-        passwordHash,
-        user.role
-    );
+    const passwordHash = await hashPassword(password);
+
+    return db.prepare(`
+        INSERT INTO administrators (username, passwordHash)
+        VALUES (?, ?)
+    `).run(username, passwordHash);
 }
 
-// Check login credentials
+// Authenticate Administrator
 export async function authenticateUser(username, password) {
-    const user = db.prepare(`
-        SELECT * FROM users
+    const admin = db.prepare(`
+        SELECT adminID, username, passwordHash
+        FROM administrators
         WHERE username = ?
     `).get(username);
 
-    if (!user) return null;
+    if (!admin) return null;
 
     const valid = await verifyPassword(
         password,
-        user.passwordHash
+        admin.passwordHash
     );
 
     if (!valid) return null;
 
     return {
-        userID: user.userID,
-        fullName: user.fullName,
-        username: user.username,
-        role: user.role
+        adminID: admin.adminID,
+        username: admin.username
     };
 }
 
 // Create login session
-export async function createSession(userID) {
+export async function createSession(adminID) {
     const token = toBase64(
         crypto.getRandomValues(new Uint8Array(32))
     );
 
     const sessionHash = await hashToken(token);
 
-    const expiresAt = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+    const expiresAt =
+        Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
 
     db.prepare(`
-        INSERT INTO sessions (sessionID, userID, expiresAt)
+        INSERT INTO sessions (sessionID, adminID, expiresAt)
         VALUES (?, ?, ?)
-    `).run(sessionHash, userID, expiresAt);
+    `).run(sessionHash, adminID, expiresAt);
 
     return token;
 }
 
-// Read logged-in user from cookie
+// Read logged-in Administrator from cookie
 export async function getLoggedInUser(request) {
     const cookie = request.headers.get("cookie") || "";
 
-    const match = cookie.match(/(?:^|;\s*)session_token=([^;]+)/);
+    const match = cookie.match(
+        /(?:^|;\s*)session_token=([^;]+)/
+    );
 
     if (!match) return null;
 
@@ -177,21 +177,21 @@ export async function getLoggedInUser(request) {
 
     const session = db.prepare(`
         SELECT
-            users.userID,
-            users.fullName,
-            users.username,
-            users.role,
+            administrators.adminID,
+            administrators.username,
             sessions.expiresAt
         FROM sessions
-        JOIN users ON users.userID = sessions.userID
+        JOIN administrators
+            ON administrators.adminID = sessions.adminID
         WHERE sessions.sessionID = ?
     `).get(sessionHash);
 
     if (!session) return null;
 
-    if (session.expiresAt < Date.now()) {
-        db.prepare("DELETE FROM sessions WHERE sessionID = ?")
-            .run(sessionHash);
+    if (session.expiresAt <= Date.now()) {
+        db.prepare(`
+            DELETE FROM sessions WHERE sessionID = ?
+        `).run(sessionHash);
 
         return null;
     }
@@ -202,7 +202,10 @@ export async function getLoggedInUser(request) {
 // Delete login session
 export async function deleteSession(request) {
     const cookie = request.headers.get("cookie") || "";
-    const match = cookie.match(/(?:^|;\s*)session_token=([^;]+)/);
+
+    const match = cookie.match(
+        /(?:^|;\s*)session_token=([^;]+)/
+    );
 
     if (!match) return;
 
@@ -210,8 +213,9 @@ export async function deleteSession(request) {
         const token = decodeURIComponent(match[1]);
         const sessionHash = await hashToken(token);
 
-        db.prepare("DELETE FROM sessions WHERE sessionID = ?")
-            .run(sessionHash);
+        db.prepare(`
+            DELETE FROM sessions WHERE sessionID = ?
+        `).run(sessionHash);
     } catch {
         // Invalid cookie: nothing to delete
     }

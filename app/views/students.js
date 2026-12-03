@@ -55,6 +55,7 @@ export default function studentsView() {
                         >
                     </div>
 
+    
                     <div>
                         <label for="programID">Programme ID</label>
                         <input
@@ -109,7 +110,7 @@ export default function studentsView() {
                 <input
                     type="search"
                     id="studentSearch"
-                    placeholder="Search by name, email or phone number"
+                    placeholder="Search by name, email, phone number or programmename"
                 >
             </div>
 

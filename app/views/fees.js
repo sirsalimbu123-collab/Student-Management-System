@@ -49,7 +49,7 @@ export default function feesView() {
 
                 <div class="fee-form-buttons">
                     <button type="submit" id="saveFeeButton">
-                        Save Fee
+                        Add Fee
                     </button>
 
                     <button type="button" id="cancelFeeButton">

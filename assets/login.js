@@ -4,7 +4,7 @@ const message = document.getElementById("loginMessage");
 const button = document.getElementById("loginButton");
 
 if (form) {
-    form.addEventListener("submit", async (event) => {
+    form.addEventListener("submit", async event => {
         event.preventDefault();
 
         button.disabled = true;
@@ -26,17 +26,12 @@ if (form) {
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.error || "Login failed.");
+                throw new Error(
+                    result.error || "Login failed."
+                );
             }
 
-            const dashboards = {
-                student_manager: "/students-page",
-                fee_manager: "/fees-page",
-                programme_manager: "/programmes-page"
-            };
-
-            window.location.href =
-                dashboards[result.role] || "/login-page";
+            window.location.href = "/";
 
         } catch (error) {
             message.textContent = error.message;

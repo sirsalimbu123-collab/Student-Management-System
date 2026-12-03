@@ -12,6 +12,7 @@ import programmesPageController from "./controllers/programmesPage.js";
 
 import authController from "./controllers/auth.js";
 import loginPageController from "./controllers/loginPage.js";
+import homeController from "./controllers/home.js";
 
 import { getLoggedInUser } from "./models/auth.js";
 
@@ -20,13 +21,6 @@ function redirect(path) {
         status: 303,
         headers: { Location: path }
     });
-}
-
-function forbidden() {
-    return new Response(
-        "You are not authorised to access this page.",
-        { status: 403 }
-    );
 }
 
 export default async function server(request) {
@@ -38,12 +32,7 @@ export default async function server(request) {
         return staticController({ request });
     }
 
-    // 2. Login page
-    if (path === "/login-page" && request.method === "GET") {
-        return loginPageController({ request });
-    }
-
-    // 3. Login, logout and session routes
+    // 2. Authentication routes
     if (
         path === "/login" ||
         path === "/logout" ||
@@ -52,94 +41,87 @@ export default async function server(request) {
         return authController({ request });
     }
 
-    // 4. Check whether the user is logged in
-    const user = await getLoggedInUser(request);
+    // 3. Check Administrator login
+    const admin = await getLoggedInUser(request);
 
-    // 5. Redirect visitors who are not logged in
-    if (!user) {
-        if (
-            path === "/" ||
-            path.endsWith("-page")
-        ) {
-            return redirect("/login-page");
+    // 4. Login page
+    if (path === "/login-page" && request.method === "GET") {
+        if (admin) {
+            return redirect("/");
         }
 
-        if (
-            path === "/students" ||
-            path.startsWith("/students/") ||
-            path === "/fees" ||
-            path.startsWith("/fees/") ||
-            path === "/programmes" ||
-            path.startsWith("/programmes/")
-        ) {
-            return Response.json(
-                { error: "Please log in first." },
-                { status: 401 }
-            );
-        }
+        return loginPageController({ request });
     }
 
-    // 6. Homepage: redirect to the user's dashboard
-    if (path === "/") {
-        const dashboards = {
-            student_manager: "/students-page",
-            fee_manager: "/fees-page",
-            programme_manager: "/programmes-page"
-        };
+    // 5. Protect all management pages and API routes
+    const pagePaths = [
+        "/",
+        "/students-page",
+        "/fees-page",
+        "/programmes-page"
+    ];
 
-        return redirect(
-            dashboards[user.role] || "/login-page"
+    const apiPaths = [
+        "/students",
+        "/fees",
+        "/programmes"
+    ];
+
+    const isPage = pagePaths.includes(path);
+
+    const isAPI = apiPaths.some(
+        route => path === route || path.startsWith(route + "/")
+    );
+
+    if (!admin && isPage) {
+        return redirect("/login-page");
+    }
+
+    if (!admin && isAPI) {
+        return Response.json(
+            { error: "Please log in first." },
+            { status: 401 }
         );
     }
 
-    // 7. Student management
+    // 6. Main Administrator dashboard
+    if (path === "/") {
+        return homeController({ request });
+    }
+
+    // 7. Student Record Management
+    if (path === "/students-page") {
+        return studentsPageController({ request });
+    }
+
     if (
-        path === "/students-page" ||
         path === "/students" ||
         path.startsWith("/students/")
     ) {
-        if (user?.role !== "student_manager") {
-            return forbidden();
-        }
-
-        if (path === "/students-page") {
-    return studentsPageController({ request });
-}
-
-return studentController(request);
+        return studentController(request);
     }
 
-    // 8. Fee management
+    // 8. Fee Management
+    if (path === "/fees-page") {
+        return feesPageController({ request });
+    }
+
     if (
-        path === "/fees-page" ||
         path === "/fees" ||
         path.startsWith("/fees/")
     ) {
-        if (user?.role !== "fee_manager") {
-            return forbidden();
-        }
-
-        if (path === "/fees-page") {
-            return feesPageController({ request });
-        }
-
         return feeController({ request });
     }
 
-    // 9. Programme management
+    // 9. Programme Management
+    if (path === "/programmes-page") {
+        return programmesPageController({ request });
+    }
+
     if (
-        path === "/programmes-page" ||
         path === "/programmes" ||
         path.startsWith("/programmes/")
     ) {
-        if (user?.role !== "programme_manager") {
-            return forbidden();
-        }
-
-        if (path === "/programmes-page") {
-            return programmesPageController({ request });
-        }
-
         return programmeController({ request });
     }
 

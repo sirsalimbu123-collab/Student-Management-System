@@ -515,3 +515,58 @@ a {
         max-width: 100%;
     }
 }
+
+/* Student Profile Modal */
+
+.student-profile-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 9999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+}
+
+/* Ensure the modal stays hidden until opened */
+.student-profile-modal[hidden] {
+    display: none !important;
+}
+
+.student-profile-content {
+    background: white;
+    color: black;
+    padding: 25px;
+    border-radius: 10px;
+
+    width: 100%;
+    max-width: 650px;
+
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+.student-profile-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.student-profile-header h2 {
+    margin: 0;
+}
+
+.student-profile-content h3 {
+    margin-top: 20px;
+}
+
+.student-fee-record {
+    border: 1px solid #ddd;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+}
